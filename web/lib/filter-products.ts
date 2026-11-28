@@ -29,3 +29,11 @@ export function filterProducts(products: Product[], f: ProductFilters): Product[
     return !q || p.upcCode.includes(q) || fold(p.upcDescription ?? '').includes(q);
   });
 }
+
+export type SortDirection = 'desc' | 'asc';
+
+/** Ordena por fecha de alta sin mutar la lista. A igual fecha desempata el id, así el orden no cambia entre renders. */
+export function sortByDateAdded(products: Product[], direction: SortDirection): Product[] {
+  const sign = direction === 'asc' ? 1 : -1;
+  return [...products].sort((a, b) => sign * (Date.parse(a.dateAdded) - Date.parse(b.dateAdded) || a.id - b.id));
+}

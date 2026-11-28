@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Product } from './api.ts';
-import { filterProducts, NO_FILTERS } from './filter-products.ts';
+import { filterProducts, NO_FILTERS, sortByDateAdded } from './filter-products.ts';
 
 // Las fechas se arman en hora local para que la prueba valga en cualquier zona horaria.
 const local = (d: number, h = 12, m = 0) => new Date(2025, 10, d, h, m).toISOString();
@@ -46,4 +46,12 @@ test('el rango incluye los días completos de ambos extremos', () => {
 test('filtra por categoría y subcategoría', () => {
   assert.deepEqual(ids(filterProducts(catalog, { ...NO_FILTERS, category: 'SNK' })), [2, 3]);
   assert.deepEqual(ids(filterProducts(catalog, { ...NO_FILTERS, category: 'SNK', subcategory: 'PAP' })), [3]);
+});
+
+test('ordena por fecha de alta, desc o asc, sin mutar la lista', () => {
+  const tie = product(4, { dateAdded: local(15, 23, 59) });
+  const list = [...catalog, tie];
+  assert.deepEqual(ids(sortByDateAdded(list, 'desc')), [3, 4, 2, 1]);
+  assert.deepEqual(ids(sortByDateAdded(list, 'asc')), [1, 2, 4, 3]);
+  assert.deepEqual(ids(list), [1, 2, 3, 4]);
 });
