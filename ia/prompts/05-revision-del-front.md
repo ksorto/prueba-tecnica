@@ -44,6 +44,12 @@ Decidí otra cosa:
 
 Solo existe `POST /auth/login` con las credenciales en el body. El GET responde 404, y un e2e lo comprueba (issue #15).
 
+Mientras se implementaba, agregué:
+
+> Pasa lo mismo con el eliminar, nunca debería ser GET, y no tiene sentido tener dos endpoints GET|DELETE /delete, pese a que la prueba lo sugiere, esto es parte de las decisiones que yo tomaré, para asegurar la calidad de la App
+
+Se quitó `GET /products/:id/delete`; queda solo `DELETE /products/:id`, que el Front ya usaba. Un e2e comprueba que el GET responde 404 y que el producto sigue existiendo (issue #16). Para plantar el fallo, esta vez la IA restauró desde una copia del archivo, no con `git checkout`.
+
 Errores de la IA al implementarlo, corregidos en el momento:
 
 - Para comprobar que las pruebas podían fallar, plantó un fallo y lo revirtió con `git checkout`. Eso restauró la versión commiteada, el GET viejo, y no la nueva. Lo detectó en el diff y reescribió el POST antes de seguir.

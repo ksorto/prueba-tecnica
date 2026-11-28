@@ -70,7 +70,7 @@ curl -H "Authorization: Bearer <accessToken>" http://localhost:3000/products
 | `GET /products`, `GET /products/:id` | admin, manager | Listado y detalle |
 | `POST /products` | admin | Alta. Responde 400 si falta un obligatorio y 409 si el UPC ya existe |
 | `PUT /products/:id`, `PATCH /products/:id` | admin | Edición: PUT exige los obligatorios y PATCH acepta cambios parciales |
-| `DELETE /products/:id`, `GET /products/:id/delete` | admin | Eliminación |
+| `DELETE /products/:id` | admin | Eliminación |
 | `GET /categories`, `GET /categories/:code/subcategories` | admin, manager | Datos de los selects dependientes |
 
 ## Pruebas
@@ -115,13 +115,13 @@ El servicio queda bajo un profile para que `docker compose up -d` siga levantand
 
 ## Supuestos y decisiones
 
-Algunos requisitos del PDF chocan con buenas prácticas de seguridad o de HTTP. En general se respeta el contrato, para que la prueba se pueda evaluar tal cual, y por dentro se hace lo correcto. La excepción es el login: mantener las credenciales en la URL no tiene arreglo por dentro.
+Algunos requisitos del PDF chocan con buenas prácticas de seguridad o de HTTP. En general se respeta el contrato, para que la prueba se pueda evaluar tal cual, y por dentro se hace lo correcto. Las excepciones son el login y el eliminar: un GET con credenciales en la URL o que borra no tiene arreglo por dentro, así que se reemplazó la ruta.
 
 | Lo que pide el PDF | Qué se hizo | Por qué |
 |---|---|---|
 | El Front envía el secreto del JWT (`X-Jwt-Secret`) | El Front lo envía, pero la API lo **ignora** y firma y valida solo con `JWT_SECRET` del servidor | Si el cliente elige el secreto, cualquiera puede fabricar un token de admin. Hay un test e2e que lo comprueba con un token firmado con otro secreto |
-| Login por `GET` con las credenciales en la URL | **Se reemplazó** por `POST /auth/login` con las credenciales en el body. El GET responde 404 | Es el único cambio a una ruta del contrato, y es a propósito. En la URL, las credenciales quedan en los logs del servidor y de los proxies, en el historial del navegador y en el header `Referer` (RFC 9110 §17.9; OWASP ASVS 4.0, V8.3.1). Mantener los dos endpoints dejaría abierta la vía insegura |
-| Eliminar con un `GET /products/:id/delete` | Existe, pero además hay un `DELETE` real, que es el que usa el Front | Un GET no debe cambiar estado: lo pueden disparar un prefetch o un crawler |
+| Login por `GET` con las credenciales en la URL | **Se reemplazó** por `POST /auth/login` con las credenciales en el body. El GET responde 404 | Es un desvío del contrato a propósito. En la URL, las credenciales quedan en los logs del servidor y de los proxies, en el historial del navegador y en el header `Referer` (RFC 9110 §17.9; OWASP ASVS 4.0, V8.3.1). Mantener los dos endpoints dejaría abierta la vía insegura |
+| Eliminar con un `GET /products/:id/delete` | **Se reemplazó** por `DELETE /products/:id`, que es el que usa el Front. El GET responde 404 y no borra | Un GET debe ser seguro, no cambiar estado (RFC 9110 §9.2.1): lo puede disparar un prefetch, un crawler o una etiqueta `<img>` en otro sitio. Dos endpoints para eliminar dejarían abierta la vía insegura |
 | El formulario envía la auditoría (fechas y usuario) | El Front la envía, pero la API la ignora y pone la suya (usuario del token y hora del servidor, en UTC) | Si el cliente controla la auditoría, la auditoría no sirve |
 | Devolver el mensaje técnico completo de un error inesperado | La respuesta lleva un `errorId` y el detalle queda en el log con ese mismo id | El mensaje técnico expone SQL, rutas y versiones. Con el `errorId`, soporte encuentra el error en segundos |
 | El token no expira | `JWT_EXPIRES_IN` está vacío. El `.env.example` entregado traía `1h`, que contradice el requisito | Se priorizó el requisito. Con un valor como `1h`, la API lo respeta y el Front, ante un 401, vuelve al login |
