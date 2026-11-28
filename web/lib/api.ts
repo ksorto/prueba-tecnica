@@ -66,7 +66,9 @@ async function request<T>(method: string, path: string, body?: object): Promise<
     body: isRead ? undefined : JSON.stringify({ ...body, token }),
   });
   const data = await res.json().catch(() => null);
-  if (res.status === 401 && path !== '/auth/login') {
+  // Sesión vencida o inválida: solo aplica si mandamos token y no es el login (su 401 es «credenciales incorrectas»).
+  // path lleva el query string, por eso startsWith y no ===.
+  if (res.status === 401 && token && !path.startsWith('/auth/login')) {
     session.clear();
     window.location.href = '/login';
   }
