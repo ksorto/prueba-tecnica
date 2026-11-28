@@ -76,3 +76,35 @@ La documentación prefiere resets explícitos por patrón y deja `bfcacheId` com
   - el formulario está centrado (0 px de desvío);
   - Guardar empieza inactivo y Cancelar con cambios pide confirmación;
   - en UpcCode, «12ab3-4x» queda «1234», pegar «7951-0693-3306» deja los 12 dígitos y 16 dígitos se cortan en 12.
+
+## Búsqueda y filtros
+
+Después pedí:
+
+> Para mejorar la experiencia de uso, la pagina de productos necesita una searchbox, un datepicker que permita buscar por rangos de fechas, y un filtro por categorias/subcategorias
+
+Antes de escribir código, la IA preguntó cuatro cosas de alcance. Respondí:
+- la búsqueda va sobre UpcCode y descripción;
+- el rango se aplica a la fecha de alta;
+- se filtra en el cliente, igual que la paginación;
+- el rango se elige con una librería. La IA había propuesto dos `<input type="date">` nativos.
+
+Qué hizo:
+
+| Pieza | Implementación |
+|---|---|
+| Filtro | `lib/filter-products.ts` es una función pura con pruebas: la búsqueda ignora mayúsculas y acentos, y el rango incluye completos el día inicial y el final, en la zona del navegador |
+| Rango | `react-day-picker` 10, en español y con dos meses. Va en un `popover` nativo (Esc y clic afuera lo cierran), anclado al botón con CSS anchor positioning |
+| Categorías | Las opciones salen del catálogo cargado: solo aparecen las categorías que tienen productos, y la subcategoría depende de la categoría |
+| Paginación | Cambiar un filtro vuelve a la página 1. El conteo muestra «13 de 108» |
+
+La IA instaló la v10 y leyó su API en el paquete instalado, no de memoria, porque conocía la v9.
+
+Errores de la IA en esta parte:
+- **El servidor de desarrollo otra vez no recompiló `globals.css`.** Esta vez lo detectó al medir: `anchor-name` daba `none`. Lo confirmó con un control positivo (`.page-btn` estaba en el CSS que llegaba al navegador y las reglas nuevas no) y reinició el servidor.
+- **Una búsqueda en el CSS que no podía encontrar nada.** Recorría solo las reglas de primer nivel, sin entrar en `@layer` ni en `@supports`. Antes de sacar conclusiones la repitió recursiva y con el control positivo.
+- **Un selector demasiado amplio.** `tbody tr` agarraba también las semanas del calendario, que es otra tabla dentro de `main`. Se restringió a la tabla de productos.
+
+Verificación:
+- las pruebas de `filter-products` fallan con dos errores plantados: sin el fin del día en el límite superior y sin quitar los acentos;
+- en el navegador, el rango del 1 de enero al 28 de febrero de 2026 mostró los mismos 13 productos que un conteo hecho aparte sobre la respuesta cruda de `GET /products`.
