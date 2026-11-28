@@ -8,8 +8,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="es" className="h-full antialiased">
-      <body className="flex min-h-full flex-col">{children}</body>
+    // Extensiones del navegador (Ember Inspector, Grammarly) agregan atributos a <html> y <body> antes de hidratar.
+    // suppressHydrationWarning solo ignora los atributos de estos dos elementos, no los de sus hijos.
+    <html lang="es" className="h-full antialiased" suppressHydrationWarning>
+      <body className="flex min-h-full flex-col" suppressHydrationWarning>
+        {children}
+      </body>
     </html>
   );
 }
