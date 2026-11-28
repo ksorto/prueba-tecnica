@@ -49,23 +49,28 @@ except Exception as e:  # noqa: BLE001
 s, b, _ = call('GET', '/health')
 check('HU-E2', 'público', '`GET /health` con la BD arriba', s == 200 and b.get('database') == 'up', f'{s}, database={b.get("database")}')
 s, b, _ = call('POST', '/load')
+if s == 401:
+    print('No se pudo medir: la carga sin token solo vale con la BD vacía (docker compose down -v y volver a levantar)', file=sys.stderr)
+    sys.exit(2)
 check('HU-01 #3, #4', 'público, sin token', '`POST /load`: resumen con filas, aceptadas, rechazadas y totales',
       s in (200, 201) and b['file']['rows'] == 120 and b['file']['accepted'] + b['file']['rejected'] == 120 and len(b['rejections']) == b['file']['rejected'],
       f'{s}; filas={b["file"]["rows"]}, aceptadas={b["file"]["accepted"]}, rechazadas={b["file"]["rejected"]} con motivo cada una; totales={b["totals"]}')
 totals = b['totals']
-s2, b2, _ = call('POST', '/load')
-check('HU-01 #5', 'público', '`POST /load` otra vez: no duplica', s2 in (200, 201) and all(v == 0 for v in b2['inserted'].values()) and b2['totals'] == b['totals'],
-      f'insertados={b2["inserted"]}, totales iguales={b2["totals"] == b["totals"]}')
 
+# ---------- HU-03: login ----------
 # ---------- HU-03: login ----------
 def login(user, pwd):
     return call('POST', '/auth/login', {'username': user, 'password': pwd}, headers={'X-Jwt-Secret': 'secreto-elegido-por-el-cliente'})
 
-s, b, _ = login('admin@prueba.local', 'Admin123!')
+s, b, h = login('admin@prueba.local', 'Admin123!')
 admin = b.get('accessToken') if isinstance(b, dict) else None
 head, payload = jwt_parts(admin) if admin else ({}, {})
 check('HU-03 #1, HU-01 #6', 'admin', 'Login con credenciales válidas', s == 200 and head.get('alg') == 'HS256' and payload.get('role') == 'admin',
-      f'{s}; alg={head.get("alg")}, rol={payload.get("role")}, exp={"sí" if "exp" in payload else "no"}')
+      f'{s}; alg={head.get("alg")}, rol={payload.get("role")}')
+check('Supuesto', 'admin', 'El token expira en 1 hora', payload.get('exp', 0) - payload.get('iat', 0) == 3600, f'exp - iat = {payload.get("exp", 0) - payload.get("iat", 0)} s')
+cookie = {k.lower(): v for k, v in h.items()}.get('set-cookie', '')
+check('Supuesto', 'admin', 'El login deja la sesión en una cookie httpOnly y SameSite=Lax',
+      cookie.startswith(f'accessToken={admin};') and 'httponly' in cookie.lower() and 'samesite=lax' in cookie.lower(), cookie.split(';', 1)[-1].strip())
 s, b, _ = login('manager@prueba.local', 'Manager123!')
 manager = b.get('accessToken') if isinstance(b, dict) else None
 _, mp = jwt_parts(manager) if manager else ({}, {})
@@ -78,6 +83,15 @@ for user, pwd, label in [('admin@prueba.local', 'mala', 'contraseña incorrecta'
     check('HU-03 #2', '—', f'Login con {label}', s == 401, f'{s} «{b.get("message")}»')
 s, b, _ = call('POST', '/auth/login', {'username': 'admin@prueba.local'})
 check('HU-03 #2', '—', 'Login sin contraseña', s == 400, f'{s}')
+
+# ---------- HU-01 #5: la carga otra vez (ya hay usuarios) ----------
+s, _, _ = call('POST', '/load')
+check('Supuesto', 'sin token', '`POST /load` con usuarios ya creados', s == 401, f'{s}')
+s, _, _ = call('POST', '/load', token=manager)
+check('Supuesto', 'manager', '`POST /load` con usuarios ya creados', s == 403, f'{s}')
+s2, b2, _ = call('POST', '/load', token=admin)
+check('HU-01 #5', 'admin', '`POST /load` otra vez: no duplica', s2 in (200, 201) and all(v == 0 for v in b2['inserted'].values()) and b2['totals'] == totals,
+      f'insertados={b2["inserted"]}, totales iguales={b2["totals"] == totals}')
 s, _, _ = call('GET', '/auth/login?username=admin@prueba.local&password=Admin123!')
 check('Supuesto', '—', '`GET /auth/login` con credenciales en la URL (reemplazado por POST)', s == 404, f'{s}')
 
@@ -160,9 +174,15 @@ s_after, _, _ = call('GET', f'/products/{pid}', token=admin)
 check('HU-02 #8, #9', 'admin', '`DELETE /products/:id` con el token en el body', s in (200, 204) and s_after == 404, f'{s}; después GET={s_after}')
 
 # ---------- CORS ----------
-s, _, h = call('OPTIONS', '/products', headers={'Origin': 'http://otro-origen.example', 'Access-Control-Request-Method': 'POST'})
-acao = {k.lower(): v for k, v in h.items()}.get('access-control-allow-origin')
-check('HU-03 (notas)', '—', 'CORS desde otro origen', acao in ('*', 'http://otro-origen.example'), f'{s}; allow-origin={acao}')
+def preflight(origin):
+    _, _, h = call('OPTIONS', '/products', headers={'Origin': origin, 'Access-Control-Request-Method': 'POST'})
+    h = {k.lower(): v for k, v in h.items()}
+    return h.get('access-control-allow-origin'), h.get('access-control-allow-credentials')
+
+acao, creds = preflight('http://localhost:3001')
+check('Supuesto', '—', 'CORS desde el Front (con credenciales)', acao == 'http://localhost:3001' and creds == 'true', f'allow-origin={acao}, credentials={creds}')
+acao, _ = preflight('http://otro-origen.example')
+check('Supuesto', '—', 'CORS desde otro origen: no se permite', acao != 'http://otro-origen.example' and acao != '*', f'allow-origin={acao}')
 
 print('| # | Criterio | Rol | Caso | Obtenido | Resultado |')
 print('|---|---|---|---|---|---|')
