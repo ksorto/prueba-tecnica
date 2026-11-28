@@ -108,7 +108,9 @@ export function ProductForm({ user, product }: Props) {
         <input
           name="upcCode"
           value={upcCode}
-          onChange={(e) => setUpcCode(e.target.value)}
+          // inputMode solo cambia el teclado del móvil: el filtro descarta lo que no sea dígito (también al pegar).
+          // El tope de 12 va después del filtro: con maxLength, pegar "7951-0693-3306" perdería dígitos.
+          onChange={(e) => setUpcCode(e.target.value.replace(/\D/g, '').slice(0, 12))}
           inputMode="numeric"
           className="input font-mono"
           {...invalidProps('upcCode', fieldErrors.upcCode)}
