@@ -1,7 +1,8 @@
 'use client';
 
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Breadcrumb } from '@/components/breadcrumb';
 import { Header } from '@/components/header';
 import { ProductForm } from '@/components/product-form';
 import { api, type Product } from '@/lib/api';
@@ -10,6 +11,9 @@ import { useSession } from '@/lib/use-session';
 export default function EditProductPage() {
   const user = useSession();
   const { id } = useParams<{ id: string }>();
+  // Next conserva oculta la página al salir (Activity): sin esta key, el formulario arrancaría con los valores de la visita anterior.
+  // Cambia en cada push/Link y se mantiene con atrás/adelante del navegador.
+  const { bfcacheId } = useRouter();
   const [product, setProduct] = useState<Product | null>(null);
   const [error, setError] = useState('');
 
@@ -22,14 +26,21 @@ export default function EditProductPage() {
   return (
     <>
       <Header user={user} />
-      <main className="p-6">
-        <h1 className="mb-4 text-xl font-semibold">Editar producto</h1>
+      <main className="mx-auto w-full max-w-xl px-6 py-8">
+        <Breadcrumb
+          items={[
+            { label: 'Productos', href: '/products' },
+            { label: product?.upcCode ?? '…', href: `/products/${id}` },
+            { label: 'Editar' },
+          ]}
+        />
+        <h1 className="mb-6 text-xl font-semibold tracking-tight">Editar producto</h1>
         {error && (
           <p role="alert" className="text-sm text-red-600">
             {error}
           </p>
         )}
-        {product && <ProductForm user={user} product={product} />}
+        {product && <ProductForm key={bfcacheId} user={user} product={product} />}
       </main>
     </>
   );
