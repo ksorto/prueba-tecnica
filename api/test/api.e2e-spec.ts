@@ -148,7 +148,7 @@ describe('productos y categorías', () => {
     expect(mismatch.status).toBe(400);
   });
 
-  it('edita con PUT y PATCH, elimina con DELETE y con GET /:id/delete', async () => {
+  it('edita con PUT y PATCH y elimina con DELETE', async () => {
     const list = await (await api('/products', { token: admin })).json();
     const target = list.find((p: { upcCode: string }) => p.upcCode === '000000000017');
 
@@ -164,8 +164,12 @@ describe('productos y categorías', () => {
 
     expect((await api(`/products/${target.id}`, { method: 'DELETE', body: body({ token: admin }) })).status).toBe(200);
     expect((await api(`/products/${target.id}`, { token: admin })).status).toBe(404);
-    expect((await api(`/products/${list[0].id}/delete`, { token: admin })).status).toBe(200);
-    expect((await api(`/products/${list[0].id}/delete`, { token: admin })).status).toBe(404);
+  });
+
+  it('un GET no elimina: GET /:id/delete del PDF no existe', async () => {
+    const [first] = await (await api('/products', { token: admin })).json();
+    expect((await api(`/products/${first.id}/delete`, { token: admin })).status).toBe(404);
+    expect((await api(`/products/${first.id}`, { token: admin })).status).toBe(200);
   });
 
   it('lista categorías y las subcategorías de una categoría', async () => {
@@ -193,13 +197,12 @@ describe('roles', () => {
     expect((await api('/categories/LAC/subcategories', { token: manager })).status).toBe(200);
   });
 
-  it('el manager recibe 403 al crear, editar o eliminar, incluido el GET /:id/delete', async () => {
+  it('el manager recibe 403 al crear, editar o eliminar', async () => {
     const payload = JSON.stringify({ upcCode: '000000000031', categoryCode: 'LAC', subCategoryCode: 'LAC-LEC', token: manager });
     expect((await api('/products', { method: 'POST', body: payload })).status).toBe(403);
     expect((await api(`/products/${anyId}`, { method: 'PUT', body: payload })).status).toBe(403);
     expect((await api(`/products/${anyId}`, { method: 'PATCH', body: payload })).status).toBe(403);
     expect((await api(`/products/${anyId}`, { method: 'DELETE', body: JSON.stringify({ token: manager }) })).status).toBe(403);
-    expect((await api(`/products/${anyId}/delete`, { token: manager })).status).toBe(403);
     expect((await api(`/products/${anyId}`, { token: manager })).status).toBe(200);
   });
 });

@@ -52,14 +52,8 @@ export class ProductsController {
     return this.catalog.updateProduct(productId, body, user);
   }
 
-  // GET que borra: es el contrato del PDF (enlace en la tabla). Un GET no debería cambiar estado
-  // (lo pueden disparar prefetch o crawlers); por eso también existe DELETE, que es el que usa el Front.
-  @Roles('admin')
-  @Get(':id/delete')
-  removeByLink(@Param('id', { schema: id }) productId: number) {
-    return this.catalog.deleteProduct(productId);
-  }
-
+  // Solo DELETE, no el GET /:id/delete del PDF: un GET no debe cambiar estado y lo puede disparar
+  // un prefetch o un crawler (RFC 9110 §9.2.1). Ver «Supuestos y decisiones» en el README.
   @Roles('admin')
   @Delete(':id')
   remove(@Param('id', { schema: id }) productId: number) {
