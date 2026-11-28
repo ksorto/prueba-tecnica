@@ -10,12 +10,13 @@ import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { AuthService } from './auth.service.js';
 import { IS_PUBLIC, PUBLIC_UNTIL_SEEDED, ROLES, type AuthUser, type Role } from './auth.decorators.js';
+import { SESSION_COOKIE } from './session-cookie.js';
 
 /**
  * Guard global: autentica (401) y autoriza por rol (403).
- * El token se acepta en `Authorization: Bearer` (estándar) o en el campo `token` del body
- * (lo pide el PDF para crear, editar y eliminar). Se valida SIEMPRE con el secreto del servidor;
- * el header X-Jwt-Secret que envía el Front se ignora.
+ * El token se acepta en `Authorization: Bearer` (estándar), en el campo `token` del body
+ * (lo pide el PDF para crear, editar y eliminar) o en la cookie httpOnly de la sesión (la usa el Front).
+ * Se valida SIEMPRE con el secreto del servidor; el header X-Jwt-Secret que envía el Front se ignora.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -64,5 +65,14 @@ function extractToken(request: Request): string | undefined {
   const [scheme, value] = request.headers.authorization?.split(' ') ?? [];
   if (scheme === 'Bearer' && value) return value;
   const bodyToken: unknown = request.body?.token;
-  return typeof bodyToken === 'string' && bodyToken ? bodyToken : undefined;
+  if (typeof bodyToken === 'string' && bodyToken) return bodyToken;
+  return readCookie(request.headers.cookie, SESSION_COOKIE);
+}
+
+function readCookie(header: string | undefined, name: string): string | undefined {
+  for (const pair of header?.split(';') ?? []) {
+    const [key, ...value] = pair.trim().split('=');
+    if (key === name && value.length) return decodeURIComponent(value.join('='));
+  }
+  return undefined;
 }

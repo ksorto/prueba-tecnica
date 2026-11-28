@@ -91,6 +91,40 @@ describe('login', () => {
     expect((await login('', '')).status).toBe(400);
   });
 
+  it('el token expira en 1 hora y además queda en una cookie httpOnly, SameSite=Lax, que vence con él', async () => {
+    const res = await api('/auth/login', { method: 'POST', body: JSON.stringify({ username: 'admin@prueba.local', password: 'Admin123!' }) });
+    const { accessToken } = await res.json();
+    const { iat, exp } = JSON.parse(Buffer.from(accessToken.split('.')[1], 'base64url').toString());
+    expect(exp - iat).toBe(3600);
+
+    const cookie = res.headers.get('set-cookie') ?? '';
+    expect(cookie).toMatch(new RegExp(`^accessToken=${accessToken};`));
+    expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).toMatch(/SameSite=Lax/i);
+    expect(new Date(cookie.match(/Expires=([^;]+)/i)?.[1] ?? 0).getTime() / 1000).toBe(exp);
+  });
+
+  it('la cookie autentica, /auth/me dice quién es y el logout la borra', async () => {
+    const res = await api('/auth/login', { method: 'POST', body: JSON.stringify({ username: 'manager@prueba.local', password: 'Manager123!' }) });
+    const cookie = (res.headers.get('set-cookie') ?? '').split(';')[0];
+    const me = await api('/auth/me', { headers: { cookie } });
+    expect(me.status).toBe(200);
+    expect(await me.json()).toEqual({ username: 'manager@prueba.local', role: 'manager' });
+    expect((await api('/products', { headers: { cookie } })).status).toBe(200);
+    expect((await api('/auth/me')).status).toBe(401);
+
+    const logout = await api('/auth/logout', { method: 'POST', headers: { cookie } });
+    expect(logout.status).toBe(204);
+    expect(logout.headers.get('set-cookie')).toMatch(/^accessToken=;.*Expires=Thu, 01 Jan 1970/i);
+  });
+
+  it('responde 401 con un token vencido', async () => {
+    const { JwtService } = await import('@nestjs/jwt');
+    const expired = new JwtService({ secret: process.env.JWT_SECRET }).sign({ sub: 1, exp: Math.floor(Date.now() / 1000) - 60 });
+    expect((await api('/products', { token: expired })).status).toBe(401);
+    expect((await api('/products', { headers: { cookie: `accessToken=${expired}` } })).status).toBe(401);
+  });
+
   it('no acepta las credenciales en la URL: el GET del PDF no existe', async () => {
     const res = await api('/auth/login?username=admin@prueba.local&password=Admin123!');
     expect(res.status).toBe(404);

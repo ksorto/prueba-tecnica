@@ -8,9 +8,10 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  // Cualquier origen (lo pide el PDF). Es aceptable porque la sesión viaja en un Bearer token,
-  // no en cookies: un sitio ajeno no puede usar la sesión del usuario.
-  app.enableCors();
+  // El PDF pide cualquier origen, pero la sesión del Front viaja en una cookie, y con credenciales
+  // el navegador no acepta «*»: solo el origen del Front puede leer respuestas con la sesión.
+  // curl y otros clientes con Bearer no pasan por CORS.
+  app.enableCors({ origin: process.env.WEB_ORIGIN ?? 'http://localhost:3001', credentials: true });
   app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 3000);
 }
