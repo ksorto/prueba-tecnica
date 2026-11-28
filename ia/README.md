@@ -22,3 +22,12 @@ En `prompts/` hay extractos de las conversaciones (no la transcripción completa
 | Prisma como ORM | **Modificado → Drizzle** | NestJS 12 trae `@nestjs/drizzle` como integración oficial con recetas probadas en esta versión (ESM). Prisma 7 + ESM + Nest 12 tenía incógnitas que no convenía pagar con el tiempo de la prueba. |
 | Un PR por issue | **Descartado** | Con el tiempo disponible, commits granulares directo a `main` referenciando el issue dan la misma trazabilidad. |
 | Dejar `@nestjs/observe` (lo agrega `nest new`) | **Descartado** | Es telemetría hacia un servicio externo que nadie pidió. |
+| Pruebas e2e con PGlite en lugar de mocks ([02](prompts/02-pruebas-sin-docker.md)) | **Aceptado, con un ajuste** | Prueba el SQL y las restricciones reales. Agregué registrar el pipe y el filtro en el módulo, para que los tests los incluyan. |
+| `@nestjs/terminus` para `/health` ([04](prompts/04-health-y-docker.md)) | **Descartado** | No trae indicador para Drizzle; un controlador propio es más corto. |
+| Exigir el `.env` al arrancar | **Modificado** | Dentro de Docker las variables llegan por `env_file`; el archivo es opcional. |
+| Arreglar la app por dos fallos del navegador ([03](prompts/03-verificacion-del-front.md)) | **Descartado** | Eran errores del instrumento (selectores), no de la app. |
+| README: lista de motivos de rechazo y `curl` del login | **Modificado** | Al correr los comandos del README contra la API real, la lista de motivos estaba incompleta. Además, el `curl` usaba comillas dobles con un `!` adentro, que en zsh puede disparar la expansión del historial. |
+
+## Cómo verifiqué lo que generó
+
+Una medición solo vale si puede dar el resultado malo. Por eso cada prueba nueva se corrió primero con el fallo introducido a propósito, para verla en rojo; después se restauró el código y se vio en verde. Con los comandos del README hice lo mismo: los corrí tal como están escritos, contra la API levantada.
