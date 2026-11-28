@@ -7,7 +7,7 @@ import { ProductForm } from '@/components/product-form';
 import { useSession } from '@/lib/use-session';
 
 export default function NewProductPage() {
-  const user = useSession();
+  const user = useSession({ adminOnly: true });
   // Next conserva oculta la página al salir (Activity): sin esta key, un alta nueva arrancaría con el borrador anterior.
   // Cambia en cada push/Link y se mantiene con atrás/adelante del navegador.
   const { bfcacheId } = useRouter();

@@ -9,7 +9,7 @@ import { api, type Product } from '@/lib/api';
 import { useSession } from '@/lib/use-session';
 
 export default function EditProductPage() {
-  const user = useSession();
+  const user = useSession({ adminOnly: true });
   const { id } = useParams<{ id: string }>();
   // Next conserva oculta la página al salir (Activity): sin esta key, el formulario arrancaría con los valores de la visita anterior.
   // Cambia en cada push/Link y se mantiene con atrás/adelante del navegador.
