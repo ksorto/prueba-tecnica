@@ -77,6 +77,9 @@ curl -H "Authorization: Bearer <accessToken>" http://localhost:3000/products
 cd api
 npm test            # unitarias: validación del CSV, contraseñas y /health
 npm run test:e2e    # e2e: carga, login, CRUD, validaciones y permisos por rol
+
+cd web
+npm test            # esquema de validación de los formularios (node:test, sin Docker ni API)
 ```
 
 Los e2e no necesitan Docker. Corren contra PGlite, que es Postgres compilado a WebAssembly, con la misma migración y el mismo SQL que en producción.
@@ -131,8 +134,9 @@ Algunos requisitos del PDF chocan con buenas prácticas de seguridad o de HTTP. 
 ### Lo que no se verificó
 
 - **Durante el desarrollo no se usó Docker.** La API y el Front se desarrollaron contra PGlite porque Docker no respondía, y la IA siguió sin consultarlo (ver [ia/prompts/02](ia/prompts/02-pruebas-sin-docker.md)). El stack completo en Docker se probó al final; los resultados están en la sección anterior.
-- **El Front no tiene pruebas automáticas.** Se verificó a mano en el navegador:
+- **El Front solo tiene pruebas automáticas del esquema de validación** (`cd web && npm test`). El resto se verificó a mano en el navegador:
   - login y error de credenciales;
+  - mensajes de validación por campo en el login y en el formulario de producto;
   - listado, alta, edición y eliminación;
   - aviso de duplicado y selects dependientes;
   - vista del manager sin acciones de escritura.
