@@ -1,10 +1,14 @@
 import { NestFactory } from '@nestjs/core';
-import { AppModule, ObserveInstrument } from './app.module.js';
+import { AppModule } from './app.module.js';
+
+process.loadEnvFile(new URL('../../.env', import.meta.url));
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    instrument: ObserveInstrument,
-  });
+  const app = await NestFactory.create(AppModule);
+  // Cualquier origen (lo pide el PDF). Es aceptable porque la sesión viaja en un Bearer token,
+  // no en cookies: un sitio ajeno no puede usar la sesión del usuario.
+  app.enableCors();
+  app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 3000);
 }
 await bootstrap();
