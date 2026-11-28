@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { session } from '@/lib/api';
+import { api } from '@/lib/api';
 
 export function Header({ user }: { user: { username: string; role: string } }) {
   const router = useRouter();
 
-  function logout() {
-    session.clear();
+  async function logout() {
+    // La cookie es httpOnly: solo la API puede borrarla. Si la API no responde, igual se sale.
+    await api.logout().catch(() => {});
     router.replace('/login');
   }
 

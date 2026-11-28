@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { api, session } from '@/lib/api';
+import { api } from '@/lib/api';
 import { loginSchema, validate, type FieldErrors } from '@/lib/validation';
 import { FieldError, invalidProps } from '@/components/field-error';
 
@@ -30,8 +30,8 @@ export default function LoginPage() {
     setFieldErrors({});
     setLoading(true);
     try {
-      const { accessToken } = await api.login(result.data.username, result.data.password);
-      session.set(accessToken);
+      // La API deja la sesión en una cookie httpOnly; el token de la respuesta no se guarda.
+      await api.login(result.data.username, result.data.password);
       router.replace('/products');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo iniciar sesión');

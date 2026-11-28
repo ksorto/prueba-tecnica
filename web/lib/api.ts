@@ -1,10 +1,11 @@
-// Cliente de la API. Contrato del PDF: X-Jwt-Secret en toda petición; en GET el token va en
-// Authorization: Bearer y en crear, editar y eliminar va en el body (campo token).
-// La API ignora X-Jwt-Secret y valida con su propio secreto (ver README).
+// Cliente de la API. La sesión vive en una cookie httpOnly que pone la API al iniciar sesión:
+// el navegador la manda sola (credentials: 'include') y ningún script la puede leer, así que
+// un XSS no se lleva el token. El PDF pedía localStorage, Bearer en los GET y el token en el
+// body; la API los sigue aceptando para curl (ver «Supuestos y decisiones» en el README).
+// X-Jwt-Secret se manda por contrato; la API lo ignora y valida con su propio secreto.
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 const JWT_SECRET_HEADER = process.env.NEXT_PUBLIC_JWT_SECRET ?? '';
-const TOKEN_KEY = 'accessToken';
 
 export type Role = 'admin' | 'manager';
 
@@ -36,39 +37,24 @@ export class ApiError extends Error {
   }
 }
 
-export const session = {
-  get: () => (typeof window === 'undefined' ? null : localStorage.getItem(TOKEN_KEY)),
-  set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
-  // Solo para decidir qué botones mostrar: la API es la que hace cumplir el permiso.
-  user(): { username: string; role: Role } | null {
-    const token = session.get();
-    if (!token) return null;
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-      return { username: payload.username, role: payload.role };
-    } catch {
-      return null;
-    }
-  },
-};
+export interface SessionUser {
+  username: string;
+  role: Role;
+}
 
 async function request<T>(method: string, path: string, body?: object): Promise<T> {
-  const token = session.get();
-  const isRead = method === 'GET';
   const res = await fetch(`${API_URL}${path}`, {
     method,
+    credentials: 'include',
     headers: {
       'X-Jwt-Secret': JWT_SECRET_HEADER,
-      ...(isRead ? {} : { 'Content-Type': 'application/json' }),
-      ...(isRead && token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
     },
-    body: isRead ? undefined : JSON.stringify(token ? { ...body, token } : body),
+    body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => null);
-  // Sesión vencida o inválida: solo aplica si mandamos token y no es el login (su 401 es «credenciales incorrectas»).
-  if (res.status === 401 && token && path !== '/auth/login') {
-    session.clear();
+  // Sesión vencida o inválida: al login. No aplica al login mismo (su 401 es «credenciales incorrectas»).
+  if (res.status === 401 && path !== '/auth/login' && window.location.pathname !== '/login') {
     window.location.href = '/login';
   }
   if (!res.ok) {
@@ -81,6 +67,9 @@ async function request<T>(method: string, path: string, body?: object): Promise<
 export const api = {
   login: (username: string, password: string) =>
     request<{ accessToken: string }>('POST', '/auth/login', { username, password }),
+  // Solo para decidir qué botones mostrar: la API es la que hace cumplir el permiso.
+  me: () => request<SessionUser>('GET', '/auth/me'),
+  logout: () => request<null>('POST', '/auth/logout'),
   products: () => request<Product[]>('GET', '/products'),
   product: (id: string) => request<Product>('GET', `/products/${id}`),
   // El PDF pide que el formulario envíe también la auditoría tal como se ve en pantalla;
