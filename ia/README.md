@@ -31,6 +31,8 @@ Las filas desde Docker en adelante son decisiones que la IA tomó durante la imp
 | Exigir el `.env` al arrancar | **Modificado** | Dentro de Docker las variables llegan por `env_file`; el archivo es opcional. |
 | Arreglar la app por dos fallos del navegador ([03](prompts/03-verificacion-del-front.md)) | **Descartado** | Eran errores del instrumento (selectores), no de la app. |
 | README: lista de motivos de rechazo y `curl` del login | **Modificado** | Al correr los comandos del README contra la API real, la lista de motivos estaba incompleta. Además, el `curl` usaba comillas dobles con un `!` adentro, que en zsh puede disparar la expansión del historial. |
+| Cookie para el Front y Bearer para curl ([07](prompts/07-sesion-en-cookie-y-suite-de-ui.md)) | **Aceptado** | Cuando revisé el checklist, la IA me preguntó si la API seguía aceptando el Bearer. Lo dejé así: curl y HU-02 #9 siguen funcionando, y el navegador ya no tiene el token a mano |
+| Cerrar `POST /load` después de la instalación ([07](prompts/07-sesion-en-cookie-y-suite-de-ui.md)) | **Aceptado** | Lo encontró la auditoría que pedí: pública, la carga deshacía las eliminaciones del admin. Sin token solo mientras la BD no tenga usuarios, para no romper la instalación del PDF |
 
 ## Cómo se verificó lo que generó
 
