@@ -24,7 +24,7 @@ Las filas desde Docker en adelante son decisiones que la IA tomó durante la imp
 | Prisma como ORM | **Modificado → Drizzle** | NestJS 12 trae `@nestjs/drizzle` como integración oficial con recetas probadas en esta versión (ESM). Prisma 7 + ESM + Nest 12 tenía incógnitas que no convenía pagar con el tiempo de la prueba. |
 | Un PR por issue | **Descartado** | Con el tiempo disponible, commits granulares directo a `main` referenciando el issue dan la misma trazabilidad. |
 | Dejar `@nestjs/observe` (lo agrega `nest new`) | **Descartado** | Es telemetría hacia un servicio externo que nadie pidió. |
-| Seguir sin Docker cuando no levantaba ([02](prompts/02-pruebas-sin-docker.md)) | **Error de la IA** | Decidió sola, sin preguntar. Bastaba con montar el disco. PGlite se queda en los e2e porque prueba el SQL real, pero la imagen de la API quedó sin construir. |
+| Seguir sin Docker cuando no levantaba ([02](prompts/02-pruebas-sin-docker.md)) | **Error de la IA** | Decidió sola, sin preguntar y sin diagnosticar la causa. El arreglo real tomó un minuto: reiniciar la instancia de colima, que estaba colgada. PGlite se queda en los e2e porque prueba el SQL real. El stack en Docker se probó recién al final. |
 | `@nestjs/terminus` para `/health` ([04](prompts/04-health-y-docker.md)) | **Descartado** | No trae indicador para Drizzle; un controlador propio es más corto. |
 | Exigir el `.env` al arrancar | **Modificado** | Dentro de Docker las variables llegan por `env_file`; el archivo es opcional. |
 | Arreglar la app por dos fallos del navegador ([03](prompts/03-verificacion-del-front.md)) | **Descartado** | Eran errores del instrumento (selectores), no de la app. |

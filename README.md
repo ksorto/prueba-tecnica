@@ -96,6 +96,16 @@ docker compose --profile app up -d --build
 
 Así se levantan la BD y la API. El healthcheck del contenedor de la API llama a `GET /health` (HU-E2).
 
+Verificado con PostgreSQL 16 en Docker:
+
+- la imagen se construye;
+- los dos contenedores quedan `(healthy)`;
+- al apagar la BD, `/health` responde 503 y el contenedor pasa a `unhealthy`; al levantarla vuelve a `healthy`, sin reiniciar la API;
+- la carga dentro del contenedor (`docker exec prueba-upc-api node dist/load/load.cli.js`) da 108 aceptadas y 12 rechazadas;
+- el login y el Front funcionan contra esa API.
+
+Si el puerto 5432 ya está ocupado en tu máquina, publica la BD en otro: `POSTGRES_PORT=5433 docker compose --profile app up -d --build`. La API del contenedor no cambia, porque se conecta a `db:5432` por la red interna de compose.
+
 El servicio queda bajo un profile para que `docker compose up -d` siga levantando solo la BD, como indica el paquete entregado.
 
 ## Supuestos y decisiones
@@ -120,10 +130,7 @@ Algunos requisitos del PDF chocan con buenas prácticas de seguridad o de HTTP. 
 
 ### Lo que no se verificó
 
-- **La imagen Docker de la API** (`api/Dockerfile`) no se construyó: durante el desarrollo Docker no levantaba porque el disco del runtime no estaba montado, y se siguió con PGlite sin resolverlo (ver [ia/prompts/02](ia/prompts/02-pruebas-sin-docker.md)). Sí se verificó lo siguiente:
-  - `docker compose config` es válido;
-  - el comando del healthcheck responde exit 0 con la API viva y exit 1 sin ella;
-  - `/health` devuelve 503 al apagar la BD y vuelve a 200 cuando la BD regresa.
+- **Durante el desarrollo no se usó Docker.** La API y el Front se desarrollaron contra PGlite porque Docker no respondía, y la IA siguió sin consultarlo (ver [ia/prompts/02](ia/prompts/02-pruebas-sin-docker.md)). El stack completo en Docker se probó al final; los resultados están en la sección anterior.
 - **El Front no tiene pruebas automáticas.** Se verificó a mano en el navegador:
   - login y error de credenciales;
   - listado, alta, edición y eliminación;

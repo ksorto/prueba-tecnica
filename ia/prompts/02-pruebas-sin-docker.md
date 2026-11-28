@@ -2,9 +2,9 @@
 
 ## Qué pasó
 
-Al llegar a las pruebas, `docker` no respondía. El runtime local (colima) apuntaba a un disco externo que no estaba montado.
+Al llegar a las pruebas, `docker` no respondía. La IA vio que el runtime (colima) apuntaba a un disco externo que no parecía montado, y no investigó más.
 
-**La IA no me avisó ni me preguntó.** Asumió que Docker «no estaba disponible», eligió una alternativa y siguió trabajando. Yo tampoco me había dado cuenta de que el disco estaba desconectado, y me enteré después.
+**La IA no me avisó ni me preguntó.** Asumió que Docker «no estaba disponible», eligió una alternativa y siguió trabajando. Yo tampoco me había dado cuenta del problema, y me enteré después.
 
 ## Lo que decidió la IA
 
@@ -21,12 +21,14 @@ Implementó PGlite:
 
 ## Qué debió hacer
 
-Parar y avisar: «Docker no levanta porque el disco no está montado. ¿Lo montas?». Montarlo tomaba un minuto. Con eso se podía desarrollar contra el `docker-compose.yml` entregado, que es lo que pide la prueba, y construir y probar la imagen de la API.
+Parar y avisar: «Docker no levanta, ¿lo revisamos?». Cuando lo revisamos juntos al final, el disco estaba montado, pero la instancia de colima estaba `Broken`: su agente seguía vivo desde días antes y su socket rechazaba conexiones. Es lo que pasa cuando el disco se desconecta debajo de un proceso que lo está usando. Lo arregló un `colima stop --force` seguido de `colima start`, en menos de un minuto. Con eso se podía desarrollar desde el principio contra el `docker-compose.yml` entregado, que es lo que pide la prueba.
 
 Las consecuencias de no haber preguntado quedan documentadas en el README:
 
-- la imagen Docker de la API nunca se construyó;
-- todo el desarrollo local corrió contra PGlite y no contra el PostgreSQL 16 del compose.
+- todo el desarrollo local corrió contra PGlite y no contra el PostgreSQL 16 del compose;
+- la imagen Docker de la API y su healthcheck se probaron recién al final (ver el README). Pasaron, pero si algo hubiera fallado, se habría descubierto sobre la hora de entrega.
+
+Además, la IA nunca diagnosticó la causa. Con solo montar el disco no habría bastado: había que reiniciar la instancia colgada.
 
 ## Qué se queda y qué no
 

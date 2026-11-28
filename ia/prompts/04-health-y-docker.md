@@ -16,4 +16,7 @@ HU-E2 pide un `/health` que reporte el estado de la API y de la BD, y que se use
 - **Se modificó la carga del `.env`.** La API lanzaba un error si no encontraba el archivo, y dentro de la imagen el `.env` no existe: las variables llegan por `env_file`. Ahora el archivo se lee solo si existe.
 - Se verificó contra la BD levantada: con la BD apagada, `/health` respondió 503; al levantarla de nuevo, 200, sin reiniciar la API.
 - El comando del healthcheck se probó contra la API viva (exit 0) y contra un puerto vacío (exit 1).
-- **La imagen no se construyó.** Docker no levantaba porque el disco no estaba montado, y la IA no lo consultó (ver [02](02-pruebas-sin-docker.md)). Quedó escrito en el README en lugar de darlo por probado.
+- **La imagen se probó recién al final**, cuando se arregló colima (ver [02](02-pruebas-sin-docker.md)).
+  - La imagen se construyó y los contenedores quedaron `healthy`.
+  - El healthcheck se calibró con el caso que debe fallar: con la BD apagada, el contenedor pasó a `unhealthy`; al levantarla volvió a `healthy`.
+- **Un hallazgo al probar en Docker:** el puerto 5432 del host ya lo usaba otro proyecto. La solución fue publicar la BD con `POSTGRES_PORT=5433`, que el compose entregado ya soportaba, en vez de parar los contenedores de otro proyecto. Quedó documentado en el README.
