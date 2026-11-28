@@ -40,7 +40,7 @@ La IA lo confirmó en el código: el título decía «Eliminar producto», el p�
 | Tema minimalista | Neutros zinc y bordes finos; el rojo solo para eliminar. Sin librería de componentes |
 | Iconos | Seis trazos de Lucide en línea (`components/icons.tsx`), sin dependencia nueva. Cada botón lleva `aria-label` |
 | Paginación | En el cliente, sobre el catálogo que ya devuelve la API (`lib/paginate.ts`, con pruebas) |
-| Números de página | Siempre la primera, la última y la actual con una a cada lado: `1 … 6 7 8 … 15`. **Difiere de mi ejemplo** (`6 7 8 9 … 15`): la IA eligió el patrón habitual, que deja ir a la página 1 en un clic |
+| Números de página | Siempre la primera, la última y la actual con una a cada lado: `1 … 6 7 8 … 15`. **Difiere de mi ejemplo** (`6 7 8 9 … 15`): la IA eligió el patrón habitual, que deja ir a la página 1 en un clic. Lo acepté: mi ejemplo era solo eso, un ejemplo |
 | Fechas | `Intl.DateTimeFormat` sin zona fija usa la del navegador. El popover es CSS (hover y foco de teclado) |
 | Diálogo propio | `<dialog>` nativo en modo modal: el navegador da el fondo, el foco atrapado y Esc. El foco arranca en la opción segura |
 | Dirty | Se compara cada campo con su valor original: si vuelves al original, Guardar se desactiva otra vez |
