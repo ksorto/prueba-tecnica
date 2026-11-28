@@ -42,3 +42,31 @@ body {
     @apply hover:bg-red-50 hover:text-red-600;
   }
 }
+
+/* Selector de rango: el popover se ancla bajo su botón. Sin anchor positioning, el navegador lo centra. */
+.date-range-trigger {
+  anchor-name: --date-range;
+}
+@supports (anchor-name: --a) {
+  .date-range-popover {
+    position-anchor: --date-range;
+    inset: auto;
+    top: anchor(bottom);
+    left: anchor(left);
+    margin: 0.25rem 0 0;
+    position-try-fallbacks: flip-inline;
+  }
+}
+/* react-day-picker con el tema zinc. El prefijo .date-range-popover le gana a su style.css sin depender del orden. */
+.date-range-popover .rdp-root {
+  --rdp-accent-color: #18181b;
+  --rdp-accent-background-color: #f4f4f5;
+  --rdp-today-color: #18181b;
+  --rdp-day-height: 2.25rem;
+  --rdp-day-width: 2.25rem;
+  --rdp-day_button-height: 2.125rem;
+  --rdp-day_button-width: 2.125rem;
+  --rdp-day_button-border-radius: 0.375rem;
+  --rdp-months-gap: 1.5rem;
+  font-size: 0.875rem;
+}

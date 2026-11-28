@@ -1,4 +1,4 @@
-// Trazos de Lucide (licencia ISC) en línea: son seis iconos y no justifican una dependencia.
+// Trazos de Lucide (licencia ISC) en línea: son pocos iconos y no justifican una dependencia.
 const paths = {
   eye: (
     <>
@@ -23,6 +23,20 @@ const paths = {
     <>
       <path d="M5 12h14" />
       <path d="M12 5v14" />
+    </>
+  ),
+  search: (
+    <>
+      <path d="m21 21-4.34-4.34" />
+      <circle cx="11" cy="11" r="8" />
+    </>
+  ),
+  calendar: (
+    <>
+      <path d="M8 2v4" />
+      <path d="M16 2v4" />
+      <rect width="18" height="18" x="3" y="4" rx="2" />
+      <path d="M3 10h18" />
     </>
   ),
   chevronLeft: <path d="m15 18-6-6 6-6" />,

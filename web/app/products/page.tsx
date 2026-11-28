@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DateRangePicker } from '@/components/date-range-picker';
 import { DateTime } from '@/components/date-time';
 import { Header } from '@/components/header';
 import { Icon } from '@/components/icons';
 import { api, type Product } from '@/lib/api';
+import { filterProducts, NO_FILTERS, type ProductFilters } from '@/lib/filter-products';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, pageList, paginate } from '@/lib/paginate';
 import { useSession } from '@/lib/use-session';
 
@@ -19,6 +21,7 @@ function ProductsTable() {
   const [error, setError] = useState('');
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [page, setPage] = useState(1);
+  const [filters, setFilters] = useState<ProductFilters>(NO_FILTERS);
   const [toDelete, setToDelete] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -28,8 +31,19 @@ function ProductsTable() {
 
   if (!user) return null;
   const isAdmin = user.role === 'admin';
-  // ponytail: paginación en el cliente; la API devuelve el catálogo entero. Con miles de filas, paginar en la API (limit/offset).
-  const view = paginate(products ?? [], page, pageSize);
+  // ponytail: filtros y paginación en el cliente; la API devuelve el catálogo entero. Con miles de filas, moverlos a la API (q, from, to, limit/offset).
+  const all = products ?? [];
+  const filtered = filterProducts(all, filters);
+  const view = paginate(filtered, page, pageSize);
+  const filtering = Boolean(filters.q.trim() || filters.from || filters.category);
+  // Las opciones salen del catálogo cargado: solo se ofrecen categorías que tienen productos.
+  const categories = [...new Set(all.map((p) => p.categoryCode))].sort();
+  const subcategories = [...new Set(all.filter((p) => p.categoryCode === filters.category).map((p) => p.subCategoryCode))].sort();
+
+  function updateFilters(patch: Partial<ProductFilters>) {
+    setFilters((f) => ({ ...f, ...patch }));
+    setPage(1);
+  }
 
   async function confirmDelete() {
     if (!toDelete) return;
@@ -53,7 +67,12 @@ function ProductsTable() {
       <main className="w-full px-6 py-8">
         <div className="mb-6 flex items-center justify-between">
           <h1 className="text-xl font-semibold tracking-tight">
-            Productos {products && <span className="font-normal text-zinc-400">({products.length})</span>}
+            Productos{' '}
+            {products && (
+              <span className="font-normal text-zinc-400">
+                ({filtering ? `${filtered.length} de ${products.length}` : products.length})
+              </span>
+            )}
           </h1>
           {isAdmin && (
             <Link href="/products/new" className="btn-primary">
@@ -71,6 +90,62 @@ function ProductsTable() {
         {!products ? (
           !error && <p className="text-sm text-zinc-500">Cargando…</p>
         ) : (
+          <>
+          <search className="mb-4 flex flex-wrap items-center gap-3">
+            <div className="relative min-w-56 flex-1">
+              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-zinc-400">
+                <Icon name="search" />
+              </span>
+              <input
+                type="search"
+                value={filters.q}
+                onChange={(e) => updateFilters({ q: e.target.value })}
+                placeholder="Buscar por UpcCode o descripción"
+                aria-label="Buscar por UpcCode o descripción"
+                className="input pl-9"
+              />
+            </div>
+            <DateRangePicker
+              label="Fecha de alta"
+              value={filters.from ? { from: filters.from, to: filters.to } : undefined}
+              onChange={(range) => updateFilters({ from: range?.from, to: range?.to })}
+            />
+            <select
+              value={filters.category}
+              onChange={(e) => updateFilters({ category: e.target.value, subcategory: '' })}
+              aria-label="Categoría"
+              className="input select w-auto"
+            >
+              <option value="">Todas las categorías</option>
+              {categories.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            <select
+              value={filters.subcategory}
+              onChange={(e) => updateFilters({ subcategory: e.target.value })}
+              disabled={!filters.category}
+              aria-label="SubCategoría"
+              className="input select w-auto"
+            >
+              <option value="">{filters.category ? 'Todas las subcategorías' : 'Subcategoría: elige una categoría'}</option>
+              {subcategories.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+            {filtering && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilters(NO_FILTERS);
+                  setPage(1);
+                }}
+                className="btn-secondary"
+              >
+                Limpiar filtros
+              </button>
+            )}
+          </search>
           <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -86,6 +161,13 @@ function ProductsTable() {
                   </tr>
                 </thead>
                 <tbody>
+                  {view.rows.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-10 text-center text-zinc-500">
+                        {all.length ? 'Ningún producto coincide con los filtros.' : 'No hay productos en el catálogo.'}
+                      </td>
+                    </tr>
+                  )}
                   {view.rows.map((p) => (
                     <tr key={p.id} className="transition-colors odd:bg-white even:bg-zinc-50 hover:bg-zinc-100">
                       <td className="px-4 py-3">{p.upcDescription ?? <em className="text-zinc-400">Sin descripción</em>}</td>
@@ -144,7 +226,7 @@ function ProductsTable() {
               </label>
               <div className="flex items-center gap-3">
                 <span>
-                  {view.from}–{view.to} de {products.length}
+                  {view.from}–{view.to} de {filtered.length}
                 </span>
                 <div className="flex items-center gap-1">
                   <button
@@ -187,6 +269,7 @@ function ProductsTable() {
               </div>
             </nav>
           </div>
+          </>
         )}
       </main>
       <ConfirmDialog
