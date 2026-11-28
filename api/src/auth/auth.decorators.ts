@@ -9,10 +9,14 @@ export interface AuthUser {
 }
 
 export const IS_PUBLIC = 'isPublic';
+export const PUBLIC_UNTIL_SEEDED = 'publicUntilSeeded';
 export const ROLES = 'roles';
 
-/** Ruta sin token (login, carga inicial). */
+/** Ruta sin token (login, logout, health). */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
+
+/** Sin token solo mientras no exista ningún usuario (la instalación); después aplica el guard normal. */
+export const PublicUntilSeeded = () => SetMetadata(PUBLIC_UNTIL_SEEDED, true);
 
 /** Roles que pueden usar la ruta. Sin decorador: GET para cualquier autenticado, el resto solo admin. */
 export const Roles = (...roles: Role[]) => SetMetadata(ROLES, roles);

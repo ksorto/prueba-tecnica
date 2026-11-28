@@ -52,15 +52,22 @@ describe('health', () => {
 });
 
 describe('carga inicial', () => {
-  it('carga el CSV y una segunda ejecución no duplica nada', async () => {
+  it('carga el CSV sin token en la instalación y una segunda ejecución no duplica nada', async () => {
     const first = await (await api('/load', { method: 'POST' })).json();
     expect(first.file).toEqual({ rows: 120, accepted: 108, rejected: 12 });
     expect(first.inserted.products).toBe(108);
     expect(first.inserted.users).toBe(2);
 
-    const second = await (await api('/load', { method: 'POST' })).json();
+    const admin = (await login('admin@prueba.local', 'Admin123!')).body.accessToken;
+    const second = await (await api('/load', { method: 'POST', token: admin })).json();
     expect(second.inserted).toEqual({ categories: 0, subcategories: 0, products: 0, users: 0 });
     expect(second.totals).toEqual(first.totals);
+  });
+
+  it('con usuarios ya creados, la carga pide token de admin: sin token 401, el manager 403', async () => {
+    const manager = (await login('manager@prueba.local', 'Manager123!')).body.accessToken;
+    expect((await api('/load', { method: 'POST' })).status).toBe(401);
+    expect((await api('/load', { method: 'POST', token: manager })).status).toBe(403);
   });
 });
 

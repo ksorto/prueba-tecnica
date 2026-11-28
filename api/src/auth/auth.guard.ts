@@ -9,7 +9,7 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { AuthService } from './auth.service.js';
-import { IS_PUBLIC, ROLES, type AuthUser, type Role } from './auth.decorators.js';
+import { IS_PUBLIC, PUBLIC_UNTIL_SEEDED, ROLES, type AuthUser, type Role } from './auth.decorators.js';
 
 /**
  * Guard global: autentica (401) y autoriza por rol (403).
@@ -28,6 +28,9 @@ export class AuthGuard implements CanActivate {
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const targets = [ctx.getHandler(), ctx.getClass()];
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
+    if (this.reflector.getAllAndOverride<boolean>(PUBLIC_UNTIL_SEEDED, targets) && !(await this.auth.hasUsers())) {
+      return true;
+    }
 
     const request = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>();
     const token = extractToken(request);

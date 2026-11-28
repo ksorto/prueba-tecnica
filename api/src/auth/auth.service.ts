@@ -25,6 +25,11 @@ export class AuthService {
     return { accessToken };
   }
 
+  async hasUsers(): Promise<boolean> {
+    const [any] = await this.db.select({ id: appUser.id }).from(appUser).limit(1);
+    return any !== undefined;
+  }
+
   async findUser(id: number): Promise<AuthUser | undefined> {
     const [found] = await this.db
       .select({ id: appUser.id, username: appUser.username, role: appUser.role })
