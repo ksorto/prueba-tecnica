@@ -108,3 +108,15 @@ Errores de la IA en esta parte:
 Verificación:
 - las pruebas de `filter-products` fallan con dos errores plantados: sin el fin del día en el límite superior y sin quitar los acentos;
 - en el navegador, el rango del 1 de enero al 28 de febrero de 2026 mostró los mismos 13 productos que un conteo hecho aparte sobre la respuesta cruda de `GET /products`.
+
+## Orden por fecha de alta
+
+Por último pedí:
+
+> Por ultimo ordena los registros por fecha de alta desc, y agrega un filtro ASC/DESC
+
+La API devuelve los productos ordenados por `id`, así que la IA ordenó en el cliente, entre los filtros y la paginación. `sortByDateAdded` desempata por `id` para que dos productos con la misma fecha no cambien de lugar entre renders. El control quedó en el encabezado «Fecha de alta»: un botón que alterna DESC y ASC, con flecha y `aria-sort`, y que vuelve a la página 1. Lo puso en el encabezado y no como un select en la barra de filtros, porque así se ordena una tabla habitualmente.
+
+Verificación:
+- la prueba falla con dos errores plantados: sin el desempate y con la dirección invertida;
+- en el navegador, las páginas 1 y 2 en DESC, la página 1 en ASC y la categoría LAC en ambos sentidos coincidieron con el orden calculado aparte sobre la respuesta de la API. Como control, se comprobó que la API no llega ya ordenada por fecha.

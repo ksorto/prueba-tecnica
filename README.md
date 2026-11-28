@@ -81,7 +81,7 @@ npm test            # unitarias: validación del CSV, contraseñas y /health
 npm run test:e2e    # e2e: carga, login, CRUD, validaciones y permisos por rol
 
 cd web
-npm test            # esquema de los formularios, paginación y filtros (node:test, sin Docker ni API)
+npm test            # esquema de los formularios, paginación, filtros y orden (node:test, sin Docker ni API)
 ```
 
 Los e2e no necesitan Docker. Corren contra PGlite, que es Postgres compilado a WebAssembly, con la misma migración y el mismo SQL que en producción.
@@ -122,7 +122,7 @@ Algunos requisitos del PDF chocan con buenas prácticas de seguridad o de HTTP. 
 |---|---|---|
 | El Front envía el secreto del JWT (`X-Jwt-Secret`) | El Front lo envía, pero la API lo **ignora** y firma y valida solo con `JWT_SECRET` del servidor | Si el cliente elige el secreto, cualquiera puede fabricar un token de admin. Hay un test e2e que lo comprueba con un token firmado con otro secreto |
 | Login por `GET` con las credenciales en la URL | **Se reemplazó** por `POST /auth/login` con las credenciales en el body. El GET responde 404 | Es un desvío del contrato a propósito. En la URL, las credenciales quedan en los logs del servidor y de los proxies, en el historial del navegador y en el header `Referer` (RFC 9110 §17.9; OWASP ASVS 4.0, V8.3.1). Mantener los dos endpoints dejaría abierta la vía insegura |
-| `GET /products` «Lista todos los productos»; no se mencionan la paginación ni los filtros | Paginación de 15, 25 (por defecto) y 50 filas, búsqueda por UpcCode o descripción, rango de fecha de alta y filtro por categoría y subcategoría, todo **en el cliente**: la API sigue devolviendo el catálogo entero | Con ~100 productos el listado completo pesa poco y no cambia el contrato de `GET /products`. Con miles de filas habría que mover filtros y paginación a la API (`q`, `from`, `to`, `limit`/`offset`) |
+| `GET /products` «Lista todos los productos»; no se mencionan la paginación ni los filtros | Paginación de 15, 25 (por defecto) y 50 filas, búsqueda por UpcCode o descripción, rango de fecha de alta, filtro por categoría y subcategoría y orden por fecha de alta (DESC por defecto), todo **en el cliente**: la API sigue devolviendo el catálogo entero | Con ~100 productos el listado completo pesa poco y no cambia el contrato de `GET /products`. Con miles de filas habría que mover filtros, orden y paginación a la API (`q`, `from`, `to`, `sort`, `limit`/`offset`) |
 | Eliminar con un `GET /products/:id/delete` | **Se reemplazó** por `DELETE /products/:id`, que es el que usa el Front. El GET responde 404 y no borra | Un GET debe ser seguro, no cambiar estado (RFC 9110 §9.2.1): lo puede disparar un prefetch, un crawler o una etiqueta `<img>` en otro sitio. Dos endpoints para eliminar dejarían abierta la vía insegura |
 | El formulario envía la auditoría (fechas y usuario) | El Front la envía, pero la API la ignora y pone la suya (usuario del token y hora del servidor, en UTC) | Si el cliente controla la auditoría, la auditoría no sirve |
 | Devolver el mensaje técnico completo de un error inesperado | La respuesta lleva un `errorId` y el detalle queda en el log con ese mismo id | El mensaje técnico expone SQL, rutas y versiones. Con el `errorId`, soporte encuentra el error en segundos |
@@ -138,7 +138,7 @@ Algunos requisitos del PDF chocan con buenas prácticas de seguridad o de HTTP. 
 ### Lo que no se verificó
 
 - **Durante el desarrollo no se usó Docker.** La API y el Front se desarrollaron contra PGlite porque Docker no respondía, y la IA siguió sin consultarlo (ver [ia/prompts/02](ia/prompts/02-pruebas-sin-docker.md)). El stack completo en Docker se probó al final; los resultados están en la sección anterior.
-- **El Front solo tiene pruebas automáticas del esquema de validación, la paginación y los filtros** (`cd web && npm test`). El resto se verificó en el navegador con Playwright, sin pruebas que queden en el repo:
+- **El Front solo tiene pruebas automáticas del esquema de validación, la paginación, los filtros y el orden** (`cd web && npm test`). El resto se verificó en el navegador con Playwright, sin pruebas que queden en el repo:
   - login y error de credenciales;
   - mensajes de validación por campo en el login y en el formulario de producto;
   - listado, alta, edición y eliminación;
@@ -146,6 +146,7 @@ Algunos requisitos del PDF chocan con buenas prácticas de seguridad o de HTTP. 
   - vista del manager sin acciones de escritura;
   - paginación (15, 25 y 50 filas, números de página con «…»), fechas en la zona del navegador con la UTC al pasar el mouse;
   - filtros: la búsqueda ignora mayúsculas y acentos, la subcategoría depende de la categoría y filtrar vuelve a la página 1. El rango del 1 de enero al 28 de febrero de 2026 mostró los mismos 13 productos que un conteo hecho aparte sobre la respuesta de la API;
+  - orden por fecha de alta: DESC por defecto y ASC con el encabezado, igual al orden calculado aparte sobre la respuesta de la API (que llega ordenada por `id`), también con un filtro de categoría activo;
   - diálogo de eliminar: Esc cancela sin borrar, confirmar manda `DELETE` y no aparece ningún diálogo nativo;
   - formulario: Guardar inactivo sin cambios, Cancelar con cambios pide confirmación y un alta nueva arranca vacía.
 - Solo se probó en Chromium y con la zona horaria `America/El_Salvador`.
