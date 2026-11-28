@@ -1,0 +1,137 @@
+# Catálogo de Productos UPC
+
+API en NestJS 12 (`api/`, puerto 3000), Front en Next.js 16 (`web/`, puerto 3001) y PostgreSQL 16 con el `docker-compose.yml` entregado.
+
+Requisitos: Docker y Node.js 22 o superior.
+
+## Levantar el proyecto
+
+El `.env` de la raíz y `web/.env` están commiteados, como pide la prueba. No hay que configurar nada.
+
+```bash
+# 1. Base de datos
+docker compose up -d
+docker compose ps                # «db» debe aparecer como (healthy)
+
+# 2. API (aplica las migraciones al arrancar)
+cd api
+npm ci
+npm run start                    # http://localhost:3000
+
+# 3. Front, en otra terminal
+cd web
+npm ci
+npm run dev                      # http://localhost:3001
+```
+
+## Carga inicial
+
+Lee `data/productos.csv`. Es idempotente: si se corre dos veces, no duplica nada.
+
+Hay dos formas de correrla:
+
+```bash
+cd api && npm run load                      # desde la terminal
+curl -X POST http://localhost:3000/load     # o con la API levantada (no pide token)
+```
+
+Las dos devuelven un resumen. Con el CSV entregado, el resultado es este:
+
+- 120 filas en total: 108 aceptadas y 12 rechazadas;
+- 2 usuarios creados.
+
+Cada fila rechazada trae su línea y su motivo: UPC que no tiene 12 dígitos, obligatorio vacío, fecha que no está en UTC ISO 8601 o que no existe, `UpdatedDate` anterior a `DateAdded`, UPC duplicado, SubCategoría de otra Categoría o columnas de más. Las rechazadas también quedan en la tabla `load_rejection`. No se pierde ninguna fila sin explicación.
+
+## Credenciales de prueba
+
+| Usuario | Contraseña | Rol | Puede |
+|---|---|---|---|
+| `admin@prueba.local` | `Admin123!` | admin | todo |
+| `manager@prueba.local` | `Manager123!` | manager | solo consultar (GET); cualquier escritura responde 403 |
+
+### Ejemplo de login
+
+```bash
+curl 'http://localhost:3000/auth/login?username=admin@prueba.local&password=Admin123!'
+# {"accessToken":"eyJhbGciOiJIUzI1NiIs..."}
+
+curl -H "Authorization: Bearer <accessToken>" http://localhost:3000/products
+```
+
+## Endpoints
+
+| Método y ruta | Rol | Descripción |
+|---|---|---|
+| `GET /health` | público | Estado de la API y de la BD. Responde 200, o 503 con `database: "down"` si la BD no responde |
+| `POST /load` | público | Carga inicial |
+| `GET /auth/login?username=&password=` | público | Devuelve el JWT HS256 |
+| `GET /products`, `GET /products/:id` | admin, manager | Listado y detalle |
+| `POST /products` | admin | Alta. Responde 400 si falta un obligatorio y 409 si el UPC ya existe |
+| `PUT /products/:id`, `PATCH /products/:id` | admin | Edición: PUT exige los obligatorios y PATCH acepta cambios parciales |
+| `DELETE /products/:id`, `GET /products/:id/delete` | admin | Eliminación |
+| `GET /categories`, `GET /categories/:code/subcategories` | admin, manager | Datos de los selects dependientes |
+
+## Pruebas
+
+```bash
+cd api
+npm test            # unitarias: validación del CSV, contraseñas y /health
+npm run test:e2e    # e2e: carga, login, CRUD, validaciones y permisos por rol
+```
+
+Los e2e no necesitan Docker. Corren contra PGlite, que es Postgres compilado a WebAssembly, con la misma migración y el mismo SQL que en producción.
+
+Cubren los criterios de HU-E1:
+
+- campos obligatorios (400);
+- UPC único (409);
+- login correcto, credenciales incorrectas (401 con el mismo mensaje para los dos casos) y token falsificado;
+- permisos por rol (403 del manager en POST, PUT, PATCH, DELETE y en el GET de eliminación).
+
+## Opcional: la API en Docker
+
+```bash
+docker compose --profile app up -d --build
+```
+
+Así se levantan la BD y la API. El healthcheck del contenedor de la API llama a `GET /health` (HU-E2).
+
+El servicio queda bajo un profile para que `docker compose up -d` siga levantando solo la BD, como indica el paquete entregado.
+
+## Supuestos y decisiones
+
+Algunos requisitos del PDF chocan con buenas prácticas de seguridad o de HTTP. En esos casos se respeta el contrato, para que la prueba se pueda evaluar tal cual, y por dentro se hace lo correcto.
+
+| Lo que pide el PDF | Qué se hizo | Por qué |
+|---|---|---|
+| El Front envía el secreto del JWT (`X-Jwt-Secret`) | El Front lo envía, pero la API lo **ignora** y firma y valida solo con `JWT_SECRET` del servidor | Si el cliente elige el secreto, cualquiera puede fabricar un token de admin. Hay un test e2e que lo comprueba con un token firmado con otro secreto |
+| Login por `GET` con las credenciales en la URL | Se mantiene | Las credenciales quedan en logs, en el historial y en proxies. En producción sería `POST` con body |
+| Eliminar con un `GET /products/:id/delete` | Existe, pero además hay un `DELETE` real, que es el que usa el Front | Un GET no debe cambiar estado: lo pueden disparar un prefetch o un crawler |
+| El formulario envía la auditoría (fechas y usuario) | El Front la envía, pero la API la ignora y pone la suya (usuario del token y hora del servidor, en UTC) | Si el cliente controla la auditoría, la auditoría no sirve |
+| Devolver el mensaje técnico completo de un error inesperado | La respuesta lleva un `errorId` y el detalle queda en el log con ese mismo id | El mensaje técnico expone SQL, rutas y versiones. Con el `errorId`, soporte encuentra el error en segundos |
+| El token no expira | `JWT_EXPIRES_IN` está vacío. El `.env.example` entregado traía `1h`, que contradice el requisito | Se priorizó el requisito. Con un valor como `1h`, la API lo respeta y el Front, ante un 401, vuelve al login |
+| CORS abierto a cualquier origen | Se mantiene | Es aceptable porque la sesión viaja en un Bearer token y no en cookies: un sitio ajeno no puede usarla |
+| Aviso de UPC duplicado en el Front | El Front consulta antes de guardar, pero la garantía real es el `UNIQUE` de la BD (409) | El chequeo del cliente tiene una carrera; la restricción de la BD no |
+| UPC como campo numérico | `char(12)` con `CHECK` de 12 dígitos | Como número se pierden los ceros a la izquierda. El UPC es un identificador, no una cantidad |
+| Contraseñas de los usuarios iniciales | Se guardan con hash, y el 401 es el mismo si el usuario no existe o si la contraseña es incorrecta | No se puede saber qué usuarios existen |
+| Pruebas con Jest (HU-E1) | **Vitest** | El scaffold de NestJS 12 es ESM y trae Vitest. Jest con ESM exige configuración experimental. La API de pruebas es equivalente |
+| Health check | Controlador propio en lugar de `@nestjs/terminus` | Terminus no trae un indicador para Drizzle. Un `select 1` cubre el requisito con 20 líneas |
+| Integridad Categoría → SubCategoría | FK compuesta `(category_code, subcategory_code)` | La BD garantiza que la SubCategoría pertenece a la Categoría, no solo el formulario |
+
+### Lo que no se verificó
+
+- **La imagen Docker de la API** (`api/Dockerfile`) no se construyó: no había un daemon de Docker disponible durante el desarrollo. Sí se verificó lo siguiente:
+  - `docker compose config` es válido;
+  - el comando del healthcheck responde exit 0 con la API viva y exit 1 sin ella;
+  - `/health` devuelve 503 al apagar la BD y vuelve a 200 cuando la BD regresa.
+- **El Front no tiene pruebas automáticas.** Se verificó a mano en el navegador:
+  - login y error de credenciales;
+  - listado, alta, edición y eliminación;
+  - aviso de duplicado y selects dependientes;
+  - vista del manager sin acciones de escritura.
+- No se probó a mano el camino de **cancelar** la confirmación de eliminación.
+- No se trabajó con TDD. Las pruebas se escribieron después de cada pieza. Para confirmar que cada una detecta el error que dice detectar, se introdujo el fallo a propósito y se vio que la prueba quedaba en rojo.
+
+## Uso de IA
+
+Está documentado en [`ia/`](ia/README.md).
