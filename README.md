@@ -81,7 +81,7 @@ npm test            # unitarias: validación del CSV, contraseñas y /health
 npm run test:e2e    # e2e: carga, login, CRUD, validaciones y permisos por rol
 
 cd web
-npm test            # esquema de validación de los formularios (node:test, sin Docker ni API)
+npm test            # esquema de los formularios y paginación (node:test, sin Docker ni API)
 ```
 
 Los e2e no necesitan Docker. Corren contra PGlite, que es Postgres compilado a WebAssembly, con la misma migración y el mismo SQL que en producción.
@@ -91,7 +91,8 @@ Cubren los criterios de HU-E1:
 - campos obligatorios (400);
 - UPC único (409);
 - login correcto, credenciales incorrectas (401 con el mismo mensaje para los dos casos), el GET con credenciales en la URL (404) y token falsificado;
-- permisos por rol (403 del manager en POST, PUT, PATCH, DELETE y en el GET de eliminación).
+- eliminación solo con `DELETE`: el GET de eliminación del PDF responde 404 y no borra;
+- permisos por rol (403 del manager en POST, PUT, PATCH y DELETE).
 
 ## Opcional: la API en Docker
 
@@ -121,6 +122,7 @@ Algunos requisitos del PDF chocan con buenas prácticas de seguridad o de HTTP. 
 |---|---|---|
 | El Front envía el secreto del JWT (`X-Jwt-Secret`) | El Front lo envía, pero la API lo **ignora** y firma y valida solo con `JWT_SECRET` del servidor | Si el cliente elige el secreto, cualquiera puede fabricar un token de admin. Hay un test e2e que lo comprueba con un token firmado con otro secreto |
 | Login por `GET` con las credenciales en la URL | **Se reemplazó** por `POST /auth/login` con las credenciales en el body. El GET responde 404 | Es un desvío del contrato a propósito. En la URL, las credenciales quedan en los logs del servidor y de los proxies, en el historial del navegador y en el header `Referer` (RFC 9110 §17.9; OWASP ASVS 4.0, V8.3.1). Mantener los dos endpoints dejaría abierta la vía insegura |
+| `GET /products` «Lista todos los productos»; no se menciona la paginación | Paginación de 15, 25 (por defecto) y 50 filas **en el cliente**: la API sigue devolviendo el catálogo entero | Con ~100 productos el listado completo pesa poco y no cambia el contrato de `GET /products`. Con miles de filas habría que paginar en la API (`limit`/`offset`) |
 | Eliminar con un `GET /products/:id/delete` | **Se reemplazó** por `DELETE /products/:id`, que es el que usa el Front. El GET responde 404 y no borra | Un GET debe ser seguro, no cambiar estado (RFC 9110 §9.2.1): lo puede disparar un prefetch, un crawler o una etiqueta `<img>` en otro sitio. Dos endpoints para eliminar dejarían abierta la vía insegura |
 | El formulario envía la auditoría (fechas y usuario) | El Front la envía, pero la API la ignora y pone la suya (usuario del token y hora del servidor, en UTC) | Si el cliente controla la auditoría, la auditoría no sirve |
 | Devolver el mensaje técnico completo de un error inesperado | La respuesta lleva un `errorId` y el detalle queda en el log con ese mismo id | El mensaje técnico expone SQL, rutas y versiones. Con el `errorId`, soporte encuentra el error en segundos |
@@ -136,13 +138,16 @@ Algunos requisitos del PDF chocan con buenas prácticas de seguridad o de HTTP. 
 ### Lo que no se verificó
 
 - **Durante el desarrollo no se usó Docker.** La API y el Front se desarrollaron contra PGlite porque Docker no respondía, y la IA siguió sin consultarlo (ver [ia/prompts/02](ia/prompts/02-pruebas-sin-docker.md)). El stack completo en Docker se probó al final; los resultados están en la sección anterior.
-- **El Front solo tiene pruebas automáticas del esquema de validación** (`cd web && npm test`). El resto se verificó a mano en el navegador:
+- **El Front solo tiene pruebas automáticas del esquema de validación y de la paginación** (`cd web && npm test`). El resto se verificó en el navegador con Playwright, sin pruebas que queden en el repo:
   - login y error de credenciales;
   - mensajes de validación por campo en el login y en el formulario de producto;
   - listado, alta, edición y eliminación;
   - aviso de duplicado y selects dependientes;
-  - vista del manager sin acciones de escritura.
-- No se probó a mano el camino de **cancelar** la confirmación de eliminación.
+  - vista del manager sin acciones de escritura;
+  - paginación (15, 25 y 50 filas, números de página con «…»), fechas en la zona del navegador con la UTC al pasar el mouse;
+  - diálogo de eliminar: Esc cancela sin borrar, confirmar manda `DELETE` y no aparece ningún diálogo nativo;
+  - formulario: Guardar inactivo sin cambios, Cancelar con cambios pide confirmación y un alta nueva arranca vacía.
+- Solo se probó en Chromium y con la zona horaria `America/El_Salvador`.
 - No se trabajó con TDD. Las pruebas se escribieron después de cada pieza. Para confirmar que cada una detecta el error que dice detectar, se introdujo el fallo a propósito y se vio que la prueba quedaba en rojo.
 
 ## Uso de IA
