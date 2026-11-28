@@ -1,22 +1,23 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { Public } from './auth.decorators.js';
 import { AuthService } from './auth.service.js';
 
-const credential = z.string().trim().min(1);
+const credentials = z.object({
+  username: z.string().trim().min(1),
+  password: z.string().min(1),
+});
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
-  // GET con credenciales en la URL: es el contrato del PDF. Quedan en logs e historial;
-  // ver «Supuestos y decisiones» en el README.
+  // POST con las credenciales en el body, no el GET con query string del PDF: en la URL
+  // quedan en logs, historial y Referer (RFC 9110 §17.9). Ver «Supuestos y decisiones» en el README.
   @Public()
-  @Get('login')
-  login(
-    @Query('username', { schema: credential }) username: string,
-    @Query('password', { schema: credential }) password: string,
-  ) {
+  @Post('login')
+  @HttpCode(200)
+  login(@Body({ schema: credentials }) { username, password }: z.infer<typeof credentials>) {
     return this.auth.login(username, password);
   }
 }

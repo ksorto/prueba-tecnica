@@ -63,12 +63,11 @@ async function request<T>(method: string, path: string, body?: object): Promise<
       ...(isRead ? {} : { 'Content-Type': 'application/json' }),
       ...(isRead && token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: isRead ? undefined : JSON.stringify({ ...body, token }),
+    body: isRead ? undefined : JSON.stringify(token ? { ...body, token } : body),
   });
   const data = await res.json().catch(() => null);
   // Sesión vencida o inválida: solo aplica si mandamos token y no es el login (su 401 es «credenciales incorrectas»).
-  // path lleva el query string, por eso startsWith y no ===.
-  if (res.status === 401 && token && !path.startsWith('/auth/login')) {
+  if (res.status === 401 && token && path !== '/auth/login') {
     session.clear();
     window.location.href = '/login';
   }
@@ -81,10 +80,7 @@ async function request<T>(method: string, path: string, body?: object): Promise<
 
 export const api = {
   login: (username: string, password: string) =>
-    request<{ accessToken: string }>(
-      'GET',
-      `/auth/login?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`,
-    ),
+    request<{ accessToken: string }>('POST', '/auth/login', { username, password }),
   products: () => request<Product[]>('GET', '/products'),
   product: (id: string) => request<Product>('GET', `/products/${id}`),
   // El PDF pide que el formulario envíe también la auditoría tal como se ve en pantalla;

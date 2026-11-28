@@ -25,7 +25,7 @@ const api = (path: string, init: Omit<RequestInit, 'headers'> & { token?: string
   });
 
 const login = async (username: string, password: string) => {
-  const res = await api(`/auth/login?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`);
+  const res = await api('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
   return { status: res.status, body: await res.json() };
 };
 
@@ -82,6 +82,11 @@ describe('login', () => {
 
   it('responde 400 si faltan las credenciales', async () => {
     expect((await login('', '')).status).toBe(400);
+  });
+
+  it('no acepta las credenciales en la URL: el GET del PDF no existe', async () => {
+    const res = await api('/auth/login?username=admin@prueba.local&password=Admin123!');
+    expect(res.status).toBe(404);
   });
 });
 
