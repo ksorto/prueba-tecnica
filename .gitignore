@@ -5,3 +5,6 @@ coverage/
 .DS_Store
 *.log
 *.tsbuildinfo
+
+# Capturas y logs de Playwright MCP usados al verificar el Front
+.playwright-mcp/
