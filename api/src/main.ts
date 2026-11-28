@@ -1,4 +1,3 @@
-import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 
@@ -9,7 +8,6 @@ async function bootstrap() {
   // Cualquier origen (lo pide el PDF). Es aceptable porque la sesión viaja en un Bearer token,
   // no en cookies: un sitio ajeno no puede usar la sesión del usuario.
   app.enableCors();
-  app.useGlobalPipes(new StandardSchemaValidationPipe());
   app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 3000);
 }
