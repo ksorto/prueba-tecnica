@@ -14,7 +14,7 @@ export const ROLES = 'roles';
 /** Ruta sin token (login, carga inicial). */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 
-/** Roles que pueden usar la ruta. Sin decorador: cualquier usuario autenticado. */
+/** Roles que pueden usar la ruta. Sin decorador: GET para cualquier autenticado, el resto solo admin. */
 export const Roles = (...roles: Role[]) => SetMetadata(ROLES, roles);
 
 export const CurrentUser = createParamDecorator(

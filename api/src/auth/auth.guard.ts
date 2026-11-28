@@ -45,7 +45,11 @@ export class AuthGuard implements CanActivate {
     if (!user) throw new UnauthorizedException('Token inválido');
     request.user = user;
 
-    const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES, targets);
+    // Sin @Roles: las lecturas quedan para cualquier usuario autenticado y las escrituras solo para
+    // admin. Así una ruta nueva que se olvide del decorador nace cerrada, no abierta.
+    const isRead = request.method === 'GET' || request.method === 'HEAD';
+    const roles =
+      this.reflector.getAllAndOverride<Role[] | undefined>(ROLES, targets) ?? (isRead ? undefined : ['admin']);
     if (roles && !roles.includes(user.role)) {
       throw new ForbiddenException('Tu rol no tiene permiso para esta acción');
     }

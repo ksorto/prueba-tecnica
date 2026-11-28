@@ -163,3 +163,30 @@ describe('productos y categorías', () => {
     expect((await api('/categories/NOEXISTE/subcategories', { token: admin })).status).toBe(404);
   });
 });
+
+describe('roles', () => {
+  let manager: string;
+  let anyId: number;
+
+  beforeAll(async () => {
+    manager = (await login('manager@prueba.local', 'Manager123!')).body.accessToken;
+    anyId = (await (await api('/products', { token: manager })).json())[0].id;
+  });
+
+  it('el manager consulta productos y categorías', async () => {
+    expect((await api('/products', { token: manager })).status).toBe(200);
+    expect((await api(`/products/${anyId}`, { token: manager })).status).toBe(200);
+    expect((await api('/categories', { token: manager })).status).toBe(200);
+    expect((await api('/categories/LAC/subcategories', { token: manager })).status).toBe(200);
+  });
+
+  it('el manager recibe 403 al crear, editar o eliminar, incluido el GET /:id/delete', async () => {
+    const payload = JSON.stringify({ upcCode: '000000000031', categoryCode: 'LAC', subCategoryCode: 'LAC-LEC', token: manager });
+    expect((await api('/products', { method: 'POST', body: payload })).status).toBe(403);
+    expect((await api(`/products/${anyId}`, { method: 'PUT', body: payload })).status).toBe(403);
+    expect((await api(`/products/${anyId}`, { method: 'PATCH', body: payload })).status).toBe(403);
+    expect((await api(`/products/${anyId}`, { method: 'DELETE', body: JSON.stringify({ token: manager }) })).status).toBe(403);
+    expect((await api(`/products/${anyId}/delete`, { token: manager })).status).toBe(403);
+    expect((await api(`/products/${anyId}`, { token: manager })).status).toBe(200);
+  });
+});
