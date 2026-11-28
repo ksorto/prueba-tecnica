@@ -3,19 +3,34 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { api, session } from '@/lib/api';
+import { loginSchema, validate, type FieldErrors } from '@/lib/validation';
+import { FieldError, invalidProps } from '@/components/field-error';
 
 export default function LoginPage() {
   const router = useRouter();
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const result = validate(loginSchema, {
+      username: String(form.get('username') ?? ''),
+      password: String(form.get('password') ?? ''),
+    });
     setError('');
+    if ('errors' in result) {
+      setFieldErrors(result.errors);
+      const first = Object.keys(result.errors)[0];
+      (formElement.elements.namedItem(first) as HTMLElement | null)?.focus();
+      return;
+    }
+    setFieldErrors({});
     setLoading(true);
     try {
-      const { accessToken } = await api.login(String(form.get('username')), String(form.get('password')));
+      const { accessToken } = await api.login(result.data.username, result.data.password);
       session.set(accessToken);
       router.replace('/products');
     } catch (e) {
@@ -28,14 +43,28 @@ export default function LoginPage() {
   return (
     <main className="mx-auto mt-24 w-full max-w-sm px-4">
       <h1 className="mb-6 text-2xl font-semibold">Catálogo de Productos UPC</h1>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-sm">
           Usuario
-          <input name="username" type="email" required autoComplete="username" className="input" />
+          <input
+            name="username"
+            type="email"
+            autoComplete="username"
+            className="input"
+            {...invalidProps('username', fieldErrors.username)}
+          />
+          <FieldError name="username" message={fieldErrors.username} />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Contraseña
-          <input name="password" type="password" required autoComplete="current-password" className="input" />
+          <input
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            className="input"
+            {...invalidProps('password', fieldErrors.password)}
+          />
+          <FieldError name="password" message={fieldErrors.password} />
         </label>
         {error && (
           <p role="alert" className="text-sm text-red-600">

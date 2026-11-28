@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, type Product } from '@/lib/api';
 import { formatUtc } from '@/lib/format';
+import { productSchema, validate, type FieldErrors } from '@/lib/validation';
+import { FieldError, invalidProps } from './field-error';
 
 interface Props {
   user: { username: string };
@@ -17,6 +19,7 @@ export function ProductForm({ user, product }: Props) {
   const [categoryCode, setCategoryCode] = useState(product?.categoryCode ?? '');
   const [subCategoryCode, setSubCategoryCode] = useState(product?.subCategoryCode ?? '');
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -47,14 +50,23 @@ export function ProductForm({ user, product }: Props) {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const input = {
-      upcCode: String(form.get('upcCode')).trim(),
-      upcDescription: String(form.get('upcDescription')).trim(),
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const result = validate(productSchema, {
+      upcCode: String(form.get('upcCode') ?? ''),
+      upcDescription: String(form.get('upcDescription') ?? ''),
       categoryCode,
       subCategoryCode,
-    };
+    });
     setError('');
+    if ('errors' in result) {
+      setFieldErrors(result.errors);
+      const first = Object.keys(result.errors)[0];
+      (formElement.elements.namedItem(first) as HTMLElement | null)?.focus();
+      return;
+    }
+    setFieldErrors({});
+    const input = result.data;
     setSaving(true);
     try {
       // Aviso rápido de duplicado (lo pide el PDF). La garantía real es el unique de la BD: la API responde 409.
@@ -74,28 +86,33 @@ export function ProductForm({ user, product }: Props) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid max-w-xl gap-4">
+    <form onSubmit={onSubmit} noValidate className="grid max-w-xl gap-4">
       <label className="flex flex-col gap-1 text-sm">
         UpcCode *
         <input
           name="upcCode"
-          required
           defaultValue={product?.upcCode}
           inputMode="numeric"
-          pattern="\d{12}"
-          title="El UpcCode debe tener exactamente 12 dígitos"
           className="input font-mono"
+          {...invalidProps('upcCode', fieldErrors.upcCode)}
         />
+        <FieldError name="upcCode" message={fieldErrors.upcCode} />
       </label>
       <label className="flex flex-col gap-1 text-sm">
         UpcDescription
-        <input name="upcDescription" maxLength={255} defaultValue={product?.upcDescription ?? ''} className="input" />
+        <input
+          name="upcDescription"
+          maxLength={255}
+          defaultValue={product?.upcDescription ?? ''}
+          className="input"
+          {...invalidProps('upcDescription', fieldErrors.upcDescription)}
+        />
+        <FieldError name="upcDescription" message={fieldErrors.upcDescription} />
       </label>
       <label className="flex flex-col gap-1 text-sm">
         Categoría *
         <select
           name="categoryCode"
-          required
           value={categoryCode}
           onChange={(e) => {
             // Misma categoría: el efecto no se vuelve a ejecutar y la lista vaciada quedaría vacía.
@@ -105,28 +122,31 @@ export function ProductForm({ user, product }: Props) {
             setSubcategories([]);
           }}
           className="input"
+          {...invalidProps('categoryCode', fieldErrors.categoryCode)}
         >
           <option value="">Selecciona una Categoría</option>
           {categories.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>
+        <FieldError name="categoryCode" message={fieldErrors.categoryCode} />
       </label>
       <label className="flex flex-col gap-1 text-sm">
         SubCategoría *
         <select
           name="subCategoryCode"
-          required
           disabled={!categoryCode}
           value={subCategoryCode}
           onChange={(e) => setSubCategoryCode(e.target.value)}
           className="input"
+          {...invalidProps('subCategoryCode', fieldErrors.subCategoryCode)}
         >
           <option value="">{categoryCode ? 'Selecciona una SubCategoría' : 'Primero elige la Categoría'}</option>
           {subcategories.map((s) => (
             <option key={s}>{s}</option>
           ))}
         </select>
+        <FieldError name="subCategoryCode" message={fieldErrors.subCategoryCode} />
       </label>
 
       <fieldset className="grid grid-cols-2 gap-3 rounded border border-slate-200 p-3 text-sm text-slate-600">
