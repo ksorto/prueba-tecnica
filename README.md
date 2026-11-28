@@ -2,43 +2,61 @@
 
 API en NestJS 12 (`api/`, puerto 3000), Front en Next.js 16 (`web/`, puerto 3001) y PostgreSQL 16 con el `docker-compose.yml` entregado.
 
-Requisitos: Docker y Node.js 22 o superior.
+Requisitos: Docker y Node.js 20.19+ o 22.12+. El PDF pide Node 20 LTS o 22 LTS; esos son los mínimos que exige `drizzle-orm`. Se probó con Node 22.23.
 
 ## Levantar el proyecto
 
 El `.env` de la raíz y `web/.env` están commiteados, como pide la prueba. No hay que configurar nada.
+
+Todos los comandos parten de la raíz del repositorio. Cada paso va en su propia terminal.
 
 ```bash
 # 1. Base de datos
 docker compose up -d
 docker compose ps                # «db» debe aparecer como (healthy)
 
-# 2. API (aplica las migraciones al arrancar)
+# 2. API: `npm run start` compila, aplica las migraciones y arranca
 cd api
 npm ci
-npm run start                    # http://localhost:3000
+npm run start                    # http://localhost:3000 (queda corriendo)
 
-# 3. Front, en otra terminal
+# 3. Carga inicial, en otra terminal (ver la sección siguiente)
+curl -X POST http://localhost:3000/load
+
+# 4. Front, en otra terminal
 cd web
 npm ci
 npm run dev                      # http://localhost:3001
 ```
 
+Después se entra en http://localhost:3001 con las [credenciales de prueba](#credenciales-de-prueba).
+
+### Variables de entorno
+
+| Archivo | Variable | Para qué |
+|---|---|---|
+| `.env` | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | La BD del `docker-compose.yml` |
+| `.env` | `DATABASE_URL`, `PORT` | Conexión de la API a la BD y su puerto (3000) |
+| `.env` | `JWT_SECRET`, `JWT_EXPIRES_IN` | Secreto con el que la API firma y valida los tokens. `JWT_EXPIRES_IN` está vacío: el token no expira |
+| `web/.env` | `NEXT_PUBLIC_API_URL` | URL de la API |
+| `web/.env` | `NEXT_PUBLIC_JWT_SECRET` | Lo que el Front envía en `X-Jwt-Secret`; la API no lo usa (ver [Supuestos](#supuestos-y-decisiones)) |
+
 ## Carga inicial
 
-Lee `data/productos.csv`. Es idempotente: si se corre dos veces, no duplica nada.
+Lee `data/productos.csv`. Es idempotente: si se corre dos veces, no duplica nada. También crea los dos usuarios de prueba.
 
 Hay dos formas de correrla:
 
 ```bash
-cd api && npm run load                      # desde la terminal
-curl -X POST http://localhost:3000/load     # o con la API levantada (no pide token)
+curl -X POST http://localhost:3000/load     # con la API levantada (no pide token)
+cd api && npm run load                      # o desde la terminal, sin la API: compila y aplica las migraciones
 ```
 
-Las dos devuelven un resumen. Con el CSV entregado, el resultado es este:
+Las dos devuelven un resumen con lo insertado en esa corrida y los totales de la BD. Con el CSV entregado, el resultado es este:
 
 - 120 filas en total: 108 aceptadas y 12 rechazadas;
-- 2 usuarios creados.
+- totales: 5 categorías, 17 subcategorías y 108 productos;
+- 2 usuarios creados. Una segunda corrida inserta 0 de todo y deja los mismos totales.
 
 Cada fila rechazada trae su línea y su motivo: UPC que no tiene 12 dígitos, obligatorio vacío, fecha que no está en UTC ISO 8601 o que no existe, `UpdatedDate` anterior a `DateAdded`, UPC duplicado, SubCategoría de otra Categoría o columnas de más. Las rechazadas también quedan en la tabla `load_rejection`. No se pierde ninguna fila sin explicación.
 
@@ -58,6 +76,15 @@ curl -X POST http://localhost:3000/auth/login \
 # {"accessToken":"eyJhbGciOiJIUzI1NiIs..."}
 
 curl -H "Authorization: Bearer <accessToken>" http://localhost:3000/products
+```
+
+En las consultas, el token va en `Authorization: Bearer`. Al crear, editar o eliminar, el Front lo manda en el campo `token` del body, como pide la prueba; la API también acepta el Bearer:
+
+```bash
+curl -X POST http://localhost:3000/products \
+  -H 'Content-Type: application/json' \
+  -d '{"token":"<accessToken>","upcCode":"123456789012","upcDescription":"Agua 600 ml","categoryCode":"BEB","subCategoryCode":"BEB-AGU"}'
+# 201 con el producto creado; con el token del manager, 403
 ```
 
 ## Endpoints
@@ -80,9 +107,14 @@ cd api
 npm test            # unitarias: validación del CSV, contraseñas y /health
 npm run test:e2e    # e2e: carga, login, CRUD, validaciones y permisos por rol
 
-cd web
+cd ../web
 npm test            # esquema de los formularios, paginación, filtros y orden (node:test, sin Docker ni API)
+
+cd ..
+python3 scripts/flujos-api.py   # con la API levantada: recorre los criterios con admin y manager (45 casos)
 ```
+
+El recorrido completo de los flujos de los dos usuarios, en la API y en el Front, con cada criterio, lo obtenido y la evidencia, está en [`docs/pruebas.md`](docs/pruebas.md).
 
 Los e2e no necesitan Docker. Corren contra PGlite, que es Postgres compilado a WebAssembly, con la misma migración y el mismo SQL que en producción.
 
@@ -130,25 +162,26 @@ Algunos requisitos del PDF chocan con buenas prácticas de seguridad o de HTTP. 
 | CORS abierto a cualquier origen | Se mantiene | Es aceptable porque la sesión viaja en un Bearer token y no en cookies: un sitio ajeno no puede usarla |
 | Aviso de UPC duplicado en el Front | El Front consulta antes de guardar, pero la garantía real es el `UNIQUE` de la BD (409) | El chequeo del cliente tiene una carrera; la restricción de la BD no |
 | UPC como campo numérico | `char(12)` con `CHECK` de 12 dígitos | Como número se pierden los ceros a la izquierda. El UPC es un identificador, no una cantidad |
-| Contraseñas de los usuarios iniciales | Se guardan con hash, y el 401 es el mismo si el usuario no existe o si la contraseña es incorrecta | No se puede saber qué usuarios existen |
+| Cargar todas las filas del CSV tal como vienen (HU-01 #3) | Se cargan las 108 filas válidas. Las 12 que rompen las reglas del modelo quedan en `load_rejection` con su línea y su motivo, y salen en el resumen | Una fila con un UPC duplicado o de 11 dígitos, o con la SubCategoría de otra Categoría, violaría el `UNIQUE`, el `CHECK` o la FK. No se pierde ningún registro: el que no entra queda guardado y explicado |
+| Contraseñas legibles desde la BD, para que soporte las consulte (HU-03, notas) | Se guardan con hash scrypt (`scrypt$sal$hash`), así que soporte no puede leerlas. Si un usuario la olvida, hay que asignarle una nueva; no hay pantalla para eso | Una contraseña legible queda expuesta a quien lea la BD o un backup, y los usuarios suelen repetirla en otros sistemas |
+| El 401 dice si el usuario no existe o si la contraseña es incorrecta (HU-03 #2) | El mensaje es el mismo en los dos casos: «Usuario o contraseña incorrectos» | Con dos mensajes distintos, cualquiera puede averiguar qué usuarios existen y concentrar el ataque en esas cuentas (OWASP Authentication Cheat Sheet, «Authentication and Error Messages») |
 | Pruebas con Jest (HU-E1) | **Vitest** | El scaffold de NestJS 12 es ESM y trae Vitest. Jest con ESM exige configuración experimental. La API de pruebas es equivalente |
 | Health check | Controlador propio en lugar de `@nestjs/terminus` | Terminus no trae un indicador para Drizzle. Un `select 1` cubre el requisito con 20 líneas |
 | Integridad Categoría → SubCategoría | FK compuesta `(category_code, subcategory_code)` | La BD garantiza que la SubCategoría pertenece a la Categoría, no solo el formulario |
 
-### Lo que no se verificó
+### Pruebas y límites
 
-- **Durante el desarrollo no se usó Docker.** La API y el Front se desarrollaron contra PGlite porque Docker no respondía, y la IA siguió sin consultarlo (ver [ia/prompts/02](ia/prompts/02-pruebas-sin-docker.md)). El stack completo en Docker se probó al final; los resultados están en la sección anterior.
-- **El Front solo tiene pruebas automáticas del esquema de validación, la paginación, los filtros y el orden** (`cd web && npm test`). El resto se verificó en el navegador con Playwright, sin pruebas que queden en el repo:
-  - login y error de credenciales;
-  - mensajes de validación por campo en el login y en el formulario de producto;
-  - listado, alta, edición y eliminación;
-  - aviso de duplicado y selects dependientes;
-  - vista del manager sin acciones de escritura;
-  - paginación (15, 25 y 50 filas, números de página con «…»), fechas en la zona del navegador con la UTC al pasar el mouse;
-  - filtros: la búsqueda ignora mayúsculas y acentos, la subcategoría depende de la categoría y filtrar vuelve a la página 1. El rango del 1 de enero al 28 de febrero de 2026 mostró los mismos 13 productos que un conteo hecho aparte sobre la respuesta de la API;
-  - orden por fecha de alta: DESC por defecto y ASC con el encabezado, igual al orden calculado aparte sobre la respuesta de la API (que llega ordenada por `id`), también con un filtro de categoría activo;
-  - diálogo de eliminar: Esc cancela sin borrar, confirmar manda `DELETE` y no aparece ningún diálogo nativo;
-  - formulario: Guardar inactivo sin cambios, Cancelar con cambios pide confirmación y un alta nueva arranca vacía.
+Los flujos de admin y de manager se recorrieron punto a punto contra los criterios de cada HU, en la API, en el Front y en la BD. Ese recorrido está en [`docs/pruebas.md`](docs/pruebas.md) e incluye:
+
+- los 45 casos de la API;
+- los recorridos del Front con cada rol;
+- el error inesperado con la BD apagada;
+- un hallazgo: el manager podía abrir el formulario de alta o de edición escribiendo la URL. La API ya respondía 403, y ahora el Front lo devuelve al listado.
+
+Lo que sigue sin cubrir:
+
+- **Durante el desarrollo no se usó Docker.** La API y el Front se desarrollaron contra PGlite porque Docker no respondía, y la IA siguió sin consultarlo (ver [ia/prompts/02](ia/prompts/02-pruebas-sin-docker.md)). El stack completo en Docker se probó al final; los resultados están en [Opcional: la API en Docker](#opcional-la-api-en-docker).
+- **El Front solo tiene pruebas automáticas del esquema de validación, la paginación, los filtros y el orden** (`cd web && npm test`). Los recorridos de pantalla se hicieron con Playwright y no quedan como suite en el repo.
 - Solo se probó en Chromium y con la zona horaria `America/El_Salvador`.
 - No se trabajó con TDD. Las pruebas se escribieron después de cada pieza. Para confirmar que cada una detecta el error que dice detectar, se introdujo el fallo a propósito y se vio que la prueba quedaba en rojo.
 
