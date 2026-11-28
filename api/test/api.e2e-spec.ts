@@ -14,7 +14,7 @@ process.loadEnvFile(new URL('../../.env', import.meta.url));
 let app: INestApplication;
 let base: string;
 
-const api = (path: string, init: RequestInit & { token?: string } = {}) =>
+const api = (path: string, init: Omit<RequestInit, 'headers'> & { token?: string; headers?: Record<string, string> } = {}) =>
   fetch(`${base}${path}`, {
     ...init,
     headers: {
@@ -42,6 +42,14 @@ beforeAll(async () => {
 });
 
 afterAll(() => app?.close());
+
+describe('health', () => {
+  it('reporta la API y la base de datos arriba, sin token', async () => {
+    const res = await api('/health');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: 'ok', api: 'up', database: 'up' });
+  });
+});
 
 describe('carga inicial', () => {
   it('carga el CSV y una segunda ejecución no duplica nada', async () => {
