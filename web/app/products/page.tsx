@@ -9,7 +9,7 @@ import { DateTime } from '@/components/date-time';
 import { Header } from '@/components/header';
 import { Icon } from '@/components/icons';
 import { api, type Product } from '@/lib/api';
-import { filterProducts, NO_FILTERS, type ProductFilters } from '@/lib/filter-products';
+import { filterProducts, NO_FILTERS, sortByDateAdded, type ProductFilters, type SortDirection } from '@/lib/filter-products';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, pageList, paginate } from '@/lib/paginate';
 import { useSession } from '@/lib/use-session';
 
@@ -22,6 +22,7 @@ function ProductsTable() {
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<ProductFilters>(NO_FILTERS);
+  const [sort, setSort] = useState<SortDirection>('desc');
   const [toDelete, setToDelete] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -31,10 +32,10 @@ function ProductsTable() {
 
   if (!user) return null;
   const isAdmin = user.role === 'admin';
-  // ponytail: filtros y paginación en el cliente; la API devuelve el catálogo entero. Con miles de filas, moverlos a la API (q, from, to, limit/offset).
+  // ponytail: filtros, orden y paginación en el cliente; la API devuelve el catálogo entero. Con miles de filas, moverlos a la API (q, from, to, sort, limit/offset).
   const all = products ?? [];
   const filtered = filterProducts(all, filters);
-  const view = paginate(filtered, page, pageSize);
+  const view = paginate(sortByDateAdded(filtered, sort), page, pageSize);
   const filtering = Boolean(filters.q.trim() || filters.from || filters.category);
   // Las opciones salen del catálogo cargado: solo se ofrecen categorías que tienen productos.
   const categories = [...new Set(all.map((p) => p.categoryCode))].sort();
@@ -155,7 +156,21 @@ function ProductsTable() {
                     <th className="px-4 py-3 font-medium">UpcCode</th>
                     <th className="px-4 py-3 font-medium">Categoría</th>
                     <th className="px-4 py-3 font-medium">SubCategoría</th>
-                    <th className="px-4 py-3 font-medium">Fecha de alta</th>
+                    <th className="px-4 py-3 font-medium" aria-sort={sort === 'desc' ? 'descending' : 'ascending'}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSort((s) => (s === 'desc' ? 'asc' : 'desc'));
+                          setPage(1);
+                        }}
+                        title={sort === 'desc' ? 'Más recientes primero' : 'Más antiguos primero'}
+                        className="-mx-1 inline-flex items-center gap-1 rounded px-1 uppercase hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900/20 focus-visible:outline-none"
+                      >
+                        Fecha de alta
+                        <Icon name={sort === 'desc' ? 'arrowDown' : 'arrowUp'} />
+                        <span className="sr-only">{sort === 'desc' ? ', más recientes primero' : ', más antiguos primero'}</span>
+                      </button>
+                    </th>
                     <th className="px-4 py-3 font-medium">Fecha de modificación</th>
                     <th className="px-4 py-3 text-right font-medium">Acciones</th>
                   </tr>
