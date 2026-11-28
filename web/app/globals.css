@@ -1,22 +1,44 @@
 @import "tailwindcss";
 
+/* Tema minimalista: neutros (zinc), bordes finos, un solo color de acento para lo destructivo. */
 body {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: #f8fafc;
-  color: #0f172a;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: #fafafa;
+  color: #18181b;
 }
 
 @layer components {
   .input {
-    @apply rounded border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none aria-invalid:border-red-500;
+    @apply w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 shadow-xs transition-colors hover:border-zinc-300 focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:text-zinc-400 aria-invalid:border-red-400 aria-invalid:focus:ring-red-500/15;
+  }
+  /* Chevron propio: el nativo queda pegado al borde y el padding no lo mueve. */
+  .select {
+    appearance: none;
+    padding-right: 2.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
   }
   .btn-primary {
-    @apply rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-md bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-900/30 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-zinc-900;
   }
   .btn-secondary {
-    @apply rounded border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-100;
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-zinc-200 bg-white px-3.5 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-900/20 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40;
   }
   .btn-danger {
-    @apply rounded bg-red-600 px-3 py-1 text-sm text-white hover:bg-red-500 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-md bg-red-600 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 focus-visible:ring-2 focus-visible:ring-red-600/30 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .page-btn {
+    @apply inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-sm text-zinc-600 tabular-nums transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900/20 focus-visible:outline-none;
+  }
+  .page-btn-current {
+    @apply bg-zinc-900 font-medium text-white hover:bg-zinc-900 hover:text-white;
+  }
+  .icon-btn {
+    @apply inline-flex size-9 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900/20 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent;
+  }
+  .icon-btn-danger {
+    @apply hover:bg-red-50 hover:text-red-600;
   }
 }

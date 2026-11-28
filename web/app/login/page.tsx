@@ -42,9 +42,9 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto mt-24 w-full max-w-sm px-4">
-      <h1 className="mb-6 text-2xl font-semibold">Catálogo de Productos UPC</h1>
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm">
+      <h1 className="mb-6 text-xl font-semibold tracking-tight">Catálogo de Productos UPC</h1>
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4 rounded-lg border border-zinc-200 bg-white p-6">
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-zinc-700">
           Usuario
           <input
             name="username"
@@ -55,7 +55,7 @@ export default function LoginPage() {
           />
           <FieldError name="username" message={fieldErrors.username} />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-zinc-700">
           Contraseña
           <input
             name="password"
