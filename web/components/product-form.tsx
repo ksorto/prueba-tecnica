@@ -98,6 +98,8 @@ export function ProductForm({ user, product }: Props) {
           required
           value={categoryCode}
           onChange={(e) => {
+            // Misma categoría: el efecto no se vuelve a ejecutar y la lista vaciada quedaría vacía.
+            if (e.target.value === categoryCode) return;
             setCategoryCode(e.target.value);
             setSubCategoryCode('');
             setSubcategories([]);
