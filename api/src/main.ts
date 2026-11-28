@@ -1,7 +1,10 @@
+import { existsSync } from 'node:fs';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 
-process.loadEnvFile(new URL('../../.env', import.meta.url));
+// En local se lee el .env de la raíz; en Docker no existe y las variables llegan por env_file.
+const envFile = new URL('../../.env', import.meta.url);
+if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
