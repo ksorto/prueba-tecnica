@@ -2,7 +2,7 @@
 
 ## Contexto
 
-El Front no tiene pruebas automáticas. Le pedí a la IA que lo recorriera en un navegador real (Playwright) contra la API y la BD levantadas, con los dos roles. No bastaba con revisar el código.
+El Front no tiene pruebas automáticas. Para no darlo por bueno solo leyendo el código, la IA lo recorrió en un navegador real (Playwright) con los dos roles. La API y la BD estaban levantadas; la BD era PGlite, ver [02](02-pruebas-sin-docker.md).
 
 ## Lo que encontró
 
@@ -14,10 +14,10 @@ Tres errores que el código «parecía» no tener:
 | Error de Next en la edición: `useParams()` fuera de `<Suspense>` | Con `cacheComponents`, `useParams()` suspende; sin un límite de Suspense, el build falla | `685ad74` fix(web): agregar límite de Suspense al segmento del producto |
 | Al volver a elegir la misma Categoría, las SubCategorías quedaban vacías | El handler vaciaba la lista, pero el efecto no se volvía a ejecutar porque el valor no cambió | `d961d4a` fix(web): conservar las subcategorías al volver a elegir la misma categoría |
 
-## Qué hice con eso
+## Resultado
 
-- Revisé cada causa antes de aceptar el arreglo y, después, repetí la misma secuencia en el navegador para confirmar que el error ya no aparecía.
-- **Descarté** dos «fallos» que eran del instrumento y no de la app:
+- La IA buscó la causa de cada error antes de arreglarlo. Después repitió la misma secuencia en el navegador para confirmar que el error ya no aparecía.
+- **Se descartaron** dos «fallos» que eran del instrumento y no de la app:
   - un selector `option[value=…]` fallaba porque los `<option>` no tienen atributo `value`;
   - un `locator('main')` encontraba 3 elementos porque Next mantiene montadas las rutas anteriores, ocultas.
 

@@ -120,7 +120,7 @@ Algunos requisitos del PDF chocan con buenas prácticas de seguridad o de HTTP. 
 
 ### Lo que no se verificó
 
-- **La imagen Docker de la API** (`api/Dockerfile`) no se construyó: no había un daemon de Docker disponible durante el desarrollo. Sí se verificó lo siguiente:
+- **La imagen Docker de la API** (`api/Dockerfile`) no se construyó: durante el desarrollo Docker no levantaba porque el disco del runtime no estaba montado, y se siguió con PGlite sin resolverlo (ver [ia/prompts/02](ia/prompts/02-pruebas-sin-docker.md)). Sí se verificó lo siguiente:
   - `docker compose config` es válido;
   - el comando del healthcheck responde exit 0 con la API viva y exit 1 sin ella;
   - `/health` devuelve 503 al apagar la BD y vuelve a 200 cuando la BD regresa.
