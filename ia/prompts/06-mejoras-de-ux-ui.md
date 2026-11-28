@@ -27,6 +27,12 @@ Y después reporté un bug:
 
 La IA lo verificó antes de corregirlo. Los datos ya estaban protegidos en tres capas: la regex del esquema del Front, zod en la API y un CHECK `^[0-9]{12}$` sobre la columna `char(12)`. Un UPC con letras nunca se guardaba. El defecto era de UX: `inputMode="numeric"` solo cambia el teclado del móvil, y el error aparecía recién al guardar. Ahora el campo descarta lo que no es dígito mientras se escribe o se pega, y corta en 12.
 
+Y otro de UX:
+
+> Identifiqué otro "bug" de UX/Usability, el confirm dialog de eliminar, tanto su title como el inicio de su párrafo, ambos inician con "Eliminar producto", lo cuál es redundante
+
+La IA lo confirmó en el código: el título decía «Eliminar producto», el párrafo arrancaba con «¿Eliminar el producto…?» y el botón repetía «Eliminar». El título se quedó como la acción y el párrafo pasó a decir lo que el título no dice, cuál producto es y qué pasa: «795106933306 (Bebida…) se quitará del catálogo. Esta acción no se puede deshacer.»
+
 ## Qué hizo la IA
 
 | Pedido | Implementación |
