@@ -76,3 +76,90 @@ describe('login', () => {
     expect((await login('', '')).status).toBe(400);
   });
 });
+
+describe('productos y categorías', () => {
+  let admin: string;
+  const body = (data: object) => JSON.stringify(data);
+  const newProduct = { upcCode: '000000000017', upcDescription: 'Leche deslactosada 1L', categoryCode: 'LAC', subCategoryCode: 'LAC-LEC' };
+
+  beforeAll(async () => {
+    admin = (await login('admin@prueba.local', 'Admin123!')).body.accessToken;
+  });
+
+  it('responde 401 sin token, con un token inválido o firmado con otro secreto', async () => {
+    const foreign = (await import('@nestjs/jwt')).JwtService;
+    const forged = new foreign({ secret: 'x'.repeat(40) }).sign({ sub: 1, role: 'admin' });
+    expect((await api('/products')).status).toBe(401);
+    expect((await api('/products', { token: 'basura' })).status).toBe(401);
+    expect((await api('/products', { token: forged })).status).toBe(401);
+    expect((await api('/categories')).status).toBe(401);
+  });
+
+  it('lista los productos con las fechas en UTC ISO 8601', async () => {
+    const list = await (await api('/products', { token: admin })).json();
+    expect(list).toHaveLength(108);
+    expect(list[0].dateAdded).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+    expect(list[0]).toHaveProperty('subCategoryCode');
+  });
+
+  it('responde 404 si el producto no existe y 400 si el id no es un número', async () => {
+    const missing = await api('/products/999999', { token: admin });
+    expect(missing.status).toBe(404);
+    expect((await missing.json()).message).toContain('no existe');
+    expect((await api('/products/abc', { token: admin })).status).toBe(400);
+  });
+
+  it('crea con el token en el body y la auditoría la pone el servidor', async () => {
+    const res = await api('/products', {
+      method: 'POST',
+      body: body({ ...newProduct, token: admin, addedBy: 'otro', dateAdded: '2000-01-01T00:00:00Z' }),
+    });
+    expect(res.status).toBe(201);
+    const created = await res.json();
+    expect(created).toMatchObject({ upcCode: '000000000017', addedBy: 'admin@prueba.local', modifiedBy: 'admin@prueba.local' });
+    expect(created.dateAdded).not.toBe('2000-01-01T00:00:00Z');
+  });
+
+  it('responde 400 si falta un obligatorio, 409 si el upcCode existe y 400 si la SubCategoría es de otra Categoría', async () => {
+    const missing = await api('/products', { method: 'POST', body: body({ ...newProduct, upcCode: undefined, token: admin }) });
+    expect(missing.status).toBe(400);
+    expect(JSON.stringify(await missing.json())).toContain('upcCode');
+
+    const duplicated = await api('/products', { method: 'POST', body: body({ ...newProduct, token: admin }) });
+    expect(duplicated.status).toBe(409);
+
+    const mismatch = await api('/products', {
+      method: 'POST',
+      body: body({ ...newProduct, upcCode: '000000000024', categoryCode: 'BEB', token: admin }),
+    });
+    expect(mismatch.status).toBe(400);
+  });
+
+  it('edita con PUT y PATCH, elimina con DELETE y con GET /:id/delete', async () => {
+    const list = await (await api('/products', { token: admin })).json();
+    const target = list.find((p: { upcCode: string }) => p.upcCode === '000000000017');
+
+    const put = await api(`/products/${target.id}`, {
+      method: 'PUT',
+      body: body({ ...newProduct, upcDescription: 'Editado', token: admin }),
+    });
+    expect(put.status).toBe(200);
+    expect((await put.json()).upcDescription).toBe('Editado');
+
+    const patch = await api(`/products/${target.id}`, { method: 'PATCH', body: body({ upcDescription: 'Parcial', token: admin }) });
+    expect((await patch.json()).upcDescription).toBe('Parcial');
+
+    expect((await api(`/products/${target.id}`, { method: 'DELETE', body: body({ token: admin }) })).status).toBe(200);
+    expect((await api(`/products/${target.id}`, { token: admin })).status).toBe(404);
+    expect((await api(`/products/${list[0].id}/delete`, { token: admin })).status).toBe(200);
+    expect((await api(`/products/${list[0].id}/delete`, { token: admin })).status).toBe(404);
+  });
+
+  it('lista categorías y las subcategorías de una categoría', async () => {
+    const categories = await (await api('/categories', { token: admin })).json();
+    expect(categories.map((c: { code: string }) => c.code)).toContain('LAC');
+    const subs = await (await api('/categories/lac/subcategories', { token: admin })).json();
+    expect(subs.map((s: { code: string }) => s.code)).toContain('LAC-LEC');
+    expect((await api('/categories/NOEXISTE/subcategories', { token: admin })).status).toBe(404);
+  });
+});
