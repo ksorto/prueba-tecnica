@@ -12,6 +12,9 @@ export function useSession() {
   useEffect(() => {
     const current = session.user();
     if (!current) router.replace('/login');
+    // localStorage solo existe en el navegador: leerlo después del montaje evita que el HTML
+    // del servidor y el del cliente no coincidan (hydration mismatch).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     else setUser(current);
   }, [router]);
 
