@@ -52,7 +52,9 @@ Cada fila rechazada trae su línea y su motivo: UPC que no tiene 12 dígitos, ob
 ### Ejemplo de login
 
 ```bash
-curl 'http://localhost:3000/auth/login?username=admin@prueba.local&password=Admin123!'
+curl -X POST http://localhost:3000/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin@prueba.local","password":"Admin123!"}'
 # {"accessToken":"eyJhbGciOiJIUzI1NiIs..."}
 
 curl -H "Authorization: Bearer <accessToken>" http://localhost:3000/products
@@ -64,7 +66,7 @@ curl -H "Authorization: Bearer <accessToken>" http://localhost:3000/products
 |---|---|---|
 | `GET /health` | público | Estado de la API y de la BD. Responde 200, o 503 con `database: "down"` si la BD no responde |
 | `POST /load` | público | Carga inicial |
-| `GET /auth/login?username=&password=` | público | Devuelve el JWT HS256 |
+| `POST /auth/login` con `{ username, password }` | público | Devuelve el JWT HS256. Responde 400 si falta un campo y 401 si las credenciales no son válidas |
 | `GET /products`, `GET /products/:id` | admin, manager | Listado y detalle |
 | `POST /products` | admin | Alta. Responde 400 si falta un obligatorio y 409 si el UPC ya existe |
 | `PUT /products/:id`, `PATCH /products/:id` | admin | Edición: PUT exige los obligatorios y PATCH acepta cambios parciales |
@@ -88,7 +90,7 @@ Cubren los criterios de HU-E1:
 
 - campos obligatorios (400);
 - UPC único (409);
-- login correcto, credenciales incorrectas (401 con el mismo mensaje para los dos casos) y token falsificado;
+- login correcto, credenciales incorrectas (401 con el mismo mensaje para los dos casos), el GET con credenciales en la URL (404) y token falsificado;
 - permisos por rol (403 del manager en POST, PUT, PATCH, DELETE y en el GET de eliminación).
 
 ## Opcional: la API en Docker
@@ -113,12 +115,12 @@ El servicio queda bajo un profile para que `docker compose up -d` siga levantand
 
 ## Supuestos y decisiones
 
-Algunos requisitos del PDF chocan con buenas prácticas de seguridad o de HTTP. En esos casos se respeta el contrato, para que la prueba se pueda evaluar tal cual, y por dentro se hace lo correcto.
+Algunos requisitos del PDF chocan con buenas prácticas de seguridad o de HTTP. En general se respeta el contrato, para que la prueba se pueda evaluar tal cual, y por dentro se hace lo correcto. La excepción es el login: mantener las credenciales en la URL no tiene arreglo por dentro.
 
 | Lo que pide el PDF | Qué se hizo | Por qué |
 |---|---|---|
 | El Front envía el secreto del JWT (`X-Jwt-Secret`) | El Front lo envía, pero la API lo **ignora** y firma y valida solo con `JWT_SECRET` del servidor | Si el cliente elige el secreto, cualquiera puede fabricar un token de admin. Hay un test e2e que lo comprueba con un token firmado con otro secreto |
-| Login por `GET` con las credenciales en la URL | Se mantiene | Las credenciales quedan en logs, en el historial y en proxies. En producción sería `POST` con body |
+| Login por `GET` con las credenciales en la URL | **Se reemplazó** por `POST /auth/login` con las credenciales en el body. El GET responde 404 | Es el único cambio a una ruta del contrato, y es a propósito. En la URL, las credenciales quedan en los logs del servidor y de los proxies, en el historial del navegador y en el header `Referer` (RFC 9110 §17.9; OWASP ASVS 4.0, V8.3.1). Mantener los dos endpoints dejaría abierta la vía insegura |
 | Eliminar con un `GET /products/:id/delete` | Existe, pero además hay un `DELETE` real, que es el que usa el Front | Un GET no debe cambiar estado: lo pueden disparar un prefetch o un crawler |
 | El formulario envía la auditoría (fechas y usuario) | El Front la envía, pero la API la ignora y pone la suya (usuario del token y hora del servidor, en UTC) | Si el cliente controla la auditoría, la auditoría no sirve |
 | Devolver el mensaje técnico completo de un error inesperado | La respuesta lleva un `errorId` y el detalle queda en el log con ese mismo id | El mensaje técnico expone SQL, rutas y versiones. Con el `errorId`, soporte encuentra el error en segundos |
