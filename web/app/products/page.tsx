@@ -198,8 +198,8 @@ function ProductsTable() {
         onConfirm={confirmDelete}
         onCancel={() => !deleting && setToDelete(null)}
       >
-        ¿Eliminar el producto <strong className="font-mono text-zinc-900">{toDelete?.upcCode}</strong> (
-        {toDelete?.upcDescription ?? 'sin descripción'})? Esta acción no se puede deshacer.
+        <strong className="font-mono text-zinc-900">{toDelete?.upcCode}</strong> ({toDelete?.upcDescription ?? 'sin descripción'})
+        se quitará del catálogo. Esta acción no se puede deshacer.
       </ConfirmDialog>
     </>
   );
